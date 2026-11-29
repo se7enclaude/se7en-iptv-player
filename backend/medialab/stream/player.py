@@ -121,6 +121,7 @@ class Host:
         self.parent = None
         self.child = False
         self.fullscreen = False
+        self.under = False  # sous la page web (transparente à cet endroit) : les contrôles sont ceux de l'interface
         self.last = (0, 0, 1, 1, False, 0)  # dernière place dans la page (rendue en sortant du plein écran)
         self.on_close: Callable[[], None] = lambda: None
         self._ready = threading.Event()
@@ -175,7 +176,7 @@ class Host:
     def set_fullscreen(self, on: bool) -> None:
         """La vidéo seule, dans sa propre fenêtre sur tout l'écran (celui de l'appli) : elle prend toute la place, garde
         le clavier (Échap, F, flèches) et la souris (double-clic, boutons du bandeau)."""
-        if self.hwnd and self.child:  # SendMessage : fait sur le fil de la fenêtre, et fini quand on continue
+        if self.hwnd and self.child and not self.under:  # SendMessage : fait sur le fil de la fenêtre, et fini quand on continue
             _u32.SendMessageW(self.hwnd, WM_FULLSCREEN, 1 if on else 0, 0)
 
     def _enter_fullscreen(self) -> None:
@@ -220,7 +221,8 @@ class Host:
             _u32.ShowWindow(self.hwnd, 5 if visible else 0)
             return
         flags = 0x0010 | (0x0040 if visible and w > 1 and h > 1 else 0x0080)  # NOACTIVATE | SHOW / HIDE
-        _u32.SetWindowPos(self.hwnd, wintypes.HWND(0), x, y, max(1, w), max(1, h), flags)
+        after = wintypes.HWND(1 if self.under else 0)  # HWND_BOTTOM : la page web reste devant
+        _u32.SetWindowPos(self.hwnd, after, x, y, max(1, w), max(1, h), flags)
         # pas de coins arrondis découpés (SetWindowRgn) : une région sur une fenêtre vidéo oblige Windows à recomposer
         # chaque image, et la lecture saccade
 
@@ -895,6 +897,10 @@ class Player:
         self._audio_thread = threading.Thread(target=self._audio_loop, name="player-audio", daemon=True)
         self._audio_thread.start()
         self.hover: tuple[float, float] | None = None  # souris sur la vidéo, en coordonnées du bandeau (1920 × 1080)
+        # Contrôles de l'interface : la vidéo est sous la page web, qui dessine tout (barre, menus, cartes) et reçoit la
+        # souris et le clavier. mpv ne dessine alors plus rien par-dessus l'image, sauf les sous-titres.
+        self.web = False
+        self.ui: dict = {}  # à montrer en plus par l'interface : « Épisode suivant », « Passer l'intro », message
 
     # ---------------------------------------------------------------- création
     def _ensure(self):
@@ -902,6 +908,10 @@ class Player:
             return self.mpv
         self.host = Host(self.app_title)
         self.host.on_close = lambda: self.on_action("exit_fullscreen", {})
+        if self.host.child:
+            from .. import shell  # noqa: PLC0415
+            self.web = shell.make_transparent()
+            self.host.under = self.web
         self.mpv = self._create(self.host)
         self._osd_thread = threading.Thread(target=self._osd_loop, name="player-osd", daemon=True)
         self._osd_thread.start()
@@ -956,6 +966,7 @@ class Player:
                 host.on_close = lambda: self.on_action("exit_fullscreen", {})
                 if not host.child:  # sans fenêtre d'appli (tests, navigateur) : pas de 2e lecteur
                     return
+                host.under = self.web
                 self._spare = {"host": host, "mpv": self._create(host, muted=True)}
             sp = self._spare
             sp.update(id=item.get("id"), url=url, since=time.monotonic())
@@ -1043,7 +1054,7 @@ class Player:
         while True:
             time.sleep(0.025)
             try:
-                if self.mpv is None or self.host is None or not self.item:
+                if self.mpv is None or self.host is None or not self.item or self.web:
                     self.hover = None
                     continue
                 rect = self._video_rect()
@@ -1135,6 +1146,7 @@ class Player:
             self.last_pos = float(start or 0)
             self.retries = 0
             self.stopped_by_user = False
+            self._shown = False  # aucune image encore : un titre qui ne démarre pas est abandonné plus vite
             m.user_agent = user_agent or ""
             # une piste choisie à la main (aid=3) resterait pour le fichier suivant, quelle que soit sa langue (et sans
             # son s'il en a moins) : chaque nouveau film repart du choix par langue
@@ -1160,6 +1172,8 @@ class Player:
             bus.publish("player", {"event": "play", "item": self.item})
 
     def set_fullscreen(self, on: bool) -> None:
+        if self.web:  # c'est toute la fenêtre de l'appli qui passe en plein écran (shell.set_mode)
+            return
         self.fullscreen = on
         if self.host is not None:
             self.host.set_fullscreen(on)
@@ -1230,7 +1244,7 @@ class Player:
         if self.mpv is None:
             return
         allowed = {"aid", "sid", "speed", "video-aspect-override", "panscan", "video-unscaled", "keepaspect", "sub-delay", "sub-scale",
-                   "audio-delay", "af", "hwdec", "volume", "mute", "ontop"}
+                   "audio-delay", "af", "hwdec", "volume", "mute", "ontop", "sub-pos"}
         if prop not in allowed:
             raise MediaLabError("invalid", "Réglage du lecteur inconnu.")
         if prop == "sub-delay" and self._aud:
@@ -1662,7 +1676,10 @@ class Player:
                                                or self.menu is not None or card is not None or intro)
                 if self.message and time.monotonic() > self.message[1]:
                     self.message = None
-                if visible:
+                self.ui = {"next_card": card, "skip_intro": bool(intro), "message": self.message[0] if self.message else None}
+                if self.web:
+                    data, self.hits = "", []
+                elif visible:
                     data, self.hits = osd({**(self.item or {}), **st, "controls": self.fullscreen, "fullscreen": self.fullscreen,
                                            "hover": self.hover, "menu": self.menu, "next_card": card, "skip_intro": intro,
                                            "message": self.message[0] if self.message else None})
@@ -1698,6 +1715,10 @@ class Player:
             self.last_pos = float(st["position"])
         if light:
             return st
+        st.update(self.ui)
+        st["web"] = self.web
+        st["retry"] = self.retries if self._retry_pending else 0
+        st["retries"] = 6 if getattr(self, "_shown", True) or (self.item or {}).get("kind") == "live" else 3
         vp = g("video-params", {}) or {}
         st.update({"item": self.item, "width": vp.get("w"), "height": vp.get("h"), "fps": g("estimated-vf-fps"),
                    "video_codec": g("video-codec"), "audio_codec": g("audio-codec-name"), "hwdec": g("hwdec-current"),
@@ -1762,6 +1783,7 @@ class Player:
 
     def _restarted(self) -> None:
         self._restart_at = time.monotonic()
+        self._shown = True
 
     def _retry(self, name: str) -> None:
         """Relance le flux après une coupure (6 essais, de plus en plus espacés)."""
@@ -1772,7 +1794,9 @@ class Player:
         if self._restart_at and time.monotonic() - self._restart_at > 20:
             self.retries = 0  # la lecture avait bien repris depuis la dernière coupure
         self._restart_at = 0.0
-        if self.retries < 6:
+        # une coupure en cours de route mérite 6 essais ; un film qui n'a jamais démarré, 3 (une dizaine de secondes)
+        tries = 6 if getattr(self, "_shown", True) or self.item.get("kind") == "live" else 3
+        if self.retries < tries:
             self.retries += 1
             delay = min(8, 1.5 * self.retries)
             code, when = getattr(self, "last_http", (0, 0.0))
@@ -1781,7 +1805,7 @@ class Player:
                        else f"Le serveur ne répond pas ({code})")
             else:
                 why = "Le flux s'est coupé"
-            self.flash(f"{why} · nouvel essai ({self.retries}/6)", delay + 1)
+            self.flash(f"{why} · nouvel essai ({self.retries}/{tries})", delay + 1)
             log.warning("Stream ended (%s), retry %d in %.1fs: %s", name, self.retries, delay, redact(self.url))
 
             at = self.last_pos if self.item.get("kind") in ("movie", "episode", "replay") else 0
@@ -1799,7 +1823,8 @@ class Player:
             threading.Thread(target=retry, daemon=True).start()
         else:
             self.flash("Le flux ne répond plus.", 8)
-            bus.publish("player", {"event": "error", "message": "Le flux ne répond plus : le serveur est peut-être saturé."})
+            bus.publish("player", {"event": "error", "message": "Le flux ne répond plus : le serveur est peut-être saturé."
+                                   if tries == 6 else "Ce titre ne démarre pas : il n'est peut-être plus disponible chez ton fournisseur."})
 
     def shutdown(self) -> None:
         try:

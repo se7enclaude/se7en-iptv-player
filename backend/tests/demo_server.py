@@ -3,7 +3,7 @@
 Un gros catalogue inventé (titres générés, affiches dessinées à la volée) : assez pour juger l'accueil, les carrousels
 et la fluidité avec plus de 20 000 entrées.
 
-    backend\\.venv\\Scripts\\python backend\\tests\\demo_server.py            # http://127.0.0.1:8799, demo / s3cret
+    backend\\.venv\\Scripts\\python backend\\tests\\demo_server.py [film.mkv [direct.ts]]   # http://127.0.0.1:8799, demo / s3cret
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 USER, PASS = "demo", "s3cret"
 PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
+DEAD = "100013"  # ce film-là ne répond jamais (404)
 
 LIVE_CATS = ["Généralistes", "Info", "Sport", "Cinéma", "Séries", "Jeunesse", "Documentaires", "Musique", "Régions",
              "Belgique", "Suisse", "Canada", "Royaume-Uni", "Allemagne", "Espagne", "Italie", "Portugal", "Maghreb",
@@ -140,19 +141,21 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
         data = picture(kind, name.split(".")[0])
         return Response(data, media_type="image/png" if kind == "logo" else "image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
-    def serve(kind: str, user: str, pw: str):
+    def serve(kind: str, user: str, pw: str, name: str = ""):
         if user != USER or pw != PASS:
             return Response(status_code=403)
+        if name.split(".")[0] == DEAD:  # un flux mort, pour voir la reconnexion puis le message d'erreur
+            return Response(status_code=404)
         f = media.get(kind)
         return FileResponse(f) if f else Response(status_code=404)
 
     @app.get("/live/{user}/{pw}/{name}")
     def live(user: str, pw: str, name: str):
-        return serve("live", user, pw)
+        return serve("live", user, pw, name)
 
     @app.get("/movie/{user}/{pw}/{name}")
     def movie(user: str, pw: str, name: str):
-        return serve("movie", user, pw)
+        return serve("movie", user, pw, name)
 
     @app.get("/series/{user}/{pw}/{name}")
     def episode(user: str, pw: str, name: str):
@@ -214,6 +217,8 @@ def picture(kind: str, key: str) -> bytes:
 
 
 if __name__ == "__main__":
+    # demo_server.py [film.mkv [direct.ts]] : les fichiers servis pour tous les films / toutes les chaînes
     import uvicorn
-    sample = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    uvicorn.run(make_app(media={"live": sample, "movie": sample} if sample else None), host="127.0.0.1", port=PORT, log_level="warning")
+    film = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    live = Path(sys.argv[2]) if len(sys.argv) > 2 else film
+    uvicorn.run(make_app(media={"live": live, "movie": film} if film else None), host="127.0.0.1", port=PORT, log_level="warning")

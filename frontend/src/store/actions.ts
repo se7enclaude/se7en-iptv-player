@@ -1,14 +1,9 @@
 import { create } from "zustand";
-import { Kind, stream } from "../api/stream";
+import { stream } from "../api/stream";
+import { Target, usePlayer } from "./player";
 import { toastError, useApp } from "./app";
 
-/** What a card or a button points at. */
-export interface Target {
-  kind: Kind | "episode";
-  id: string;
-  title: string;
-  series?: string;
-}
+export type { Target } from "./player";
 
 /* Favorites changed during this session, on top of what the lists said when they were loaded: a card flips at once,
  * wherever it is shown, without reloading every row. */
@@ -44,9 +39,9 @@ export async function toggleFav(t: Target, on: boolean): Promise<void> {
   }
 }
 
-/** Étape 3 : le lecteur. D'ici là, le bouton dit simplement où on en est. */
+/** Starts it in the player (a film or an episode resumes where it stopped). */
 export function play(t: Target): void {
-  useApp.getState().toast({ kind: "info", title: "Le lecteur arrive à l'étape 3", body: t.title, timeout: 2500 });
+  usePlayer.getState().open(t);
 }
 
 /** Étape 5 : la fiche détaillée. */

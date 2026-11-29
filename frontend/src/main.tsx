@@ -10,6 +10,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/home.css";
+import "./styles/player.css";
 
 // a file dropped on the window must not replace the app by the file
 window.addEventListener("dragover", (e) => e.preventDefault());

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from .. import APP_NAME
+from .. import APP_NAME, shell
 from ..errors import Canceled, MediaLabError
 from ..events import bus
 from ..logging_setup import get_logger
@@ -624,12 +624,26 @@ def register(app: FastAPI, S) -> None:
         if on and not player.item:
             on = False
         if on != sess.fullscreen:
+            if player.web:  # la vidéo est sous la page : c'est la fenêtre entière qui prend l'écran
+                on = shell.set_mode("fullscreen" if on else "normal") == "fullscreen"
+                bus.publish("player", {"event": "pip", "on": False})
             sess.fullscreen = on
             try:
                 player.set_fullscreen(on)
             except Exception:  # noqa: BLE001
                 log.exception("fullscreen")
             bus.publish("player", {"event": "fullscreen", "on": on})
+        return on
+
+    def set_pip(on: bool, size: str = "m") -> bool:
+        """Image dans l'image : la fenêtre de l'appli devient une petite fenêtre toujours devant (vidéo sous la page)."""
+        if not player.web or (on and not player.item):
+            return False
+        if on and sess.fullscreen:
+            sess.fullscreen = False
+            bus.publish("player", {"event": "fullscreen", "on": False})
+        on = shell.set_mode("pip" if on else "normal", size) == "pip"
+        bus.publish("player", {"event": "pip", "on": on})
         return on
 
     def remember_track(kind: str, value) -> None:
@@ -720,6 +734,9 @@ def register(app: FastAPI, S) -> None:
         def run():
             c, v = body.cmd, body.value
             if c == "stop":
+                if player.web and shell.mode() != "normal":  # plus rien à regarder : la fenêtre redevient normale
+                    set_fullscreen(False)
+                    set_pip(False)
                 player.stop()
                 conns.release(sess.account or "", "player")
                 conns.release(sess.account or "", "preload")
@@ -737,6 +754,14 @@ def register(app: FastAPI, S) -> None:
                 zap(int(v or 1))
             elif c == "fullscreen":
                 return {"on": set_fullscreen(None if v is None else bool(v))}
+            elif c == "pip":
+                return {"on": set_pip(v is not False and v is not None, v if isinstance(v, str) else "m")}
+            elif c == "drag":
+                shell.drag()
+            elif c == "skip_intro":
+                return {"ok": player.skip_intro()}
+            elif c == "next_choice":
+                player._next_choice(bool(v))  # noqa: SLF001
             elif c == "digit":
                 on_action("digit", {"digit": str(v)[-1:]})
             elif c == "previous":
@@ -747,7 +772,7 @@ def register(app: FastAPI, S) -> None:
                 return {"folder": player.screenshot()}
             elif c == "subtitle_file":
                 player.add_subtitle(str(v))
-            elif c in ("aid", "sid", "speed", "video-aspect-override", "panscan", "sub-delay", "sub-scale", "audio-delay", "af", "ontop"):
+            elif c in ("aid", "sid", "speed", "video-aspect-override", "panscan", "sub-delay", "sub-scale", "audio-delay", "af", "ontop", "sub-pos"):
                 player.set(c, v)
                 if c in ("aid", "sid"):  # langue choisie mémorisée pour ce profil
                     remember_track(c, v)

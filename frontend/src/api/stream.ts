@@ -312,6 +312,16 @@ export interface PlayerState {
   aspect?: string;
   sub_delay?: number;
   sub_scale?: number;
+  /** Seconds of the film already downloaded ahead (drawn on the bar). */
+  cached?: number;
+  /** Controls drawn by the interface over the picture (always, inside the app window). */
+  web?: boolean;
+  /** Reconnecting: which try (0 when the stream is fine). */
+  retry?: number;
+  retries?: number;
+  message?: string | null;
+  skip_intro?: boolean;
+  next_card?: { title: string; left: number; paused: boolean } | null;
 }
 
 export interface TestResult {

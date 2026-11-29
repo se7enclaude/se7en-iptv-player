@@ -3,6 +3,7 @@ import { startTransition, useCallback, useEffect, useMemo, useReducer, useState 
 import { Home as HomeData, Item, Kind, VodInfo, pic, stream } from "../api/stream";
 import { openDetails, play, useFavs } from "../store/actions";
 import { activeAccount, useCatalog } from "../store/catalog";
+import { usePlayer } from "../store/player";
 import { ChannelCard, PosterCard, ResumeCard } from "../ui/Card";
 import { Near, Rail, RailMetrics, RailSkeleton, Shape, useMetrics } from "../ui/Rail";
 import { Button } from "../ui/kit";
@@ -167,17 +168,27 @@ function Feed() {
   const account = useCatalog((s) => activeAccount(s.state));
   const version = useCatalog((s) => s.version);
   const favVersion = useFavs((s) => s.version);
+  const watched = usePlayer((s) => s.watched);
   const [home, setHome] = useState<HomeData | null>(null);
   const [cats, setCats] = useState<Cat[] | null>(null);
   const [mine, setMine] = useState<Item[]>([]);
   const stamp = `${account?.id}:${version}`;
+
+  // « Reprendre la lecture » and the recent channels change each time the player closes: reloaded in place, the
+  // rest of the page does not move
+  useEffect(() => {
+    let alive = true;
+    stream.home().then((h) => alive && setHome(h)).catch(() => alive && setHome((cur) => cur ?? { continue: [], recent: [], favorites: [], movies: [], series: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [stamp, watched]);
 
   useEffect(() => {
     let alive = true;
     pages.clear();
     setHome(null);
     setCats(null);
-    stream.home().then((h) => alive && setHome(h)).catch(() => alive && setHome({ continue: [], recent: [], favorites: [], movies: [], series: [] }));
     Promise.all((["movie", "series", "live"] as Kind[]).map((k) =>
       stream.categories(k).then((r) => r.categories.filter((c) => !c.id.startsWith("__") && (c.n ?? 0) > 0).map((c) => ({ kind: k, id: c.id, name: c.name, n: c.n ?? 0 }))).catch(() => [] as Cat[]),
     )).then((lists) => alive && setCats(interleave(lists)));

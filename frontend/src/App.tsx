@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { api } from "./api/client";
 import { Home, Soon } from "./pages/Home";
 import { Importing, Onboarding } from "./pages/Onboarding";
+import { Player } from "./pages/Player";
 import { Settings } from "./pages/Settings";
 import { Header } from "./shell/Header";
 import { boot, useApp } from "./store/app";
 import { activeAccount, useCatalog } from "./store/catalog";
+import { usePlayer } from "./store/player";
 import { Brand, Button, Toasts } from "./ui/kit";
 
 export function App() {
@@ -16,6 +18,13 @@ export function App() {
   const loaded = useCatalog((s) => s.loaded);
   const account = useCatalog((s) => activeAccount(s.state));
   const sync = useCatalog((s) => (account ? s.sync[account.id] : undefined));
+  const watching = usePlayer((s) => !!s.target);
+  // the page under the player is put away while it plays (the picture shows through): give its place back after
+  const scroll = useRef(0);
+  useLayoutEffect(() => {
+    if (watching) scroll.current = window.scrollY;
+    else window.scrollTo(0, scroll.current);
+  }, [watching]);
 
   useEffect(() => {
     boot();
@@ -60,10 +69,13 @@ export function App() {
     if (!account.synced && page !== "settings") return <Importing account={account} sync={sync} />;
     return (
       <>
-        <Header />
-        <main>
-          {page === "home" ? <Home /> : page === "settings" ? <Settings /> : <Soon page={page} />}
-        </main>
+        <div className="shell">
+          <Header />
+          <main>
+            {page === "home" ? <Home /> : page === "settings" ? <Settings /> : <Soon page={page} />}
+          </main>
+        </div>
+        {watching && <Player />}
       </>
     );
   }

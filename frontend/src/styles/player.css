@@ -1,0 +1,492 @@
+/* ------------------------------------------------------------------ lecteur
+   L'image (libmpv) est dessinée sous la page : pendant la lecture, la page n'a plus de fond. */
+html.watching,
+html.watching body {
+  background: transparent;
+  overflow: hidden;
+}
+html.watching-window body {
+  background: #000; /* mode navigateur : l'image est dans une fenêtre à part */
+}
+html.watching .shell {
+  display: none;
+}
+
+.player {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  color: #fff;
+  overflow: hidden;
+}
+.player.is-idle {
+  cursor: none;
+}
+.pl-surface {
+  position: absolute;
+  inset: 0;
+}
+.pl-window-note {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* les deux voiles : haut et bas, là où sont les contrôles */
+.pl-top,
+.pl-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 0 clamp(20px, 3vw, 48px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease);
+}
+.pl-top {
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-top: 22px;
+  padding-bottom: 70px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
+  transform: translateY(-12px);
+}
+.pl-bottom {
+  bottom: 0;
+  padding-top: 90px;
+  padding-bottom: 22px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 30%, rgba(0, 0, 0, 0));
+  transform: translateY(12px);
+}
+.player.is-active .pl-top,
+.player.is-active .pl-bottom {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+.pl-heading {
+  min-width: 0;
+  flex: 1;
+}
+.pl-heading h1 {
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-heading p {
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--r-s);
+  background: var(--accent);
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: var(--fs-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pl-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.pl-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  transition: transform var(--fast) var(--ease), background var(--fast);
+}
+.pl-btn:hover {
+  transform: scale(1.18);
+}
+.pl-btn.is-on {
+  background: rgba(255, 255, 255, 0.18);
+}
+.pl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  margin-inline: -8px;
+}
+.pl-spacer {
+  flex: 1;
+}
+.pl-time {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #fff;
+  min-width: 64px;
+  text-align: right;
+}
+.pl-time-full {
+  margin-left: 14px;
+  color: var(--text-2);
+  text-align: left;
+}
+
+/* barre de lecture */
+.pl-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.seek {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.seek-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: height var(--fast) var(--ease);
+}
+.seek:hover .seek-track,
+.seek.is-drag .seek-track {
+  height: 7px;
+}
+.seek-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+.seek-cached {
+  background: rgba(255, 255, 255, 0.36);
+}
+.seek-played {
+  background: var(--accent);
+}
+.seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform var(--fast) var(--ease);
+}
+.seek:hover .seek-thumb,
+.seek.is-drag .seek-thumb {
+  transform: scale(1);
+}
+.seek-tip {
+  position: absolute;
+  bottom: 26px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--r-s);
+  background: #fff;
+  color: #141414;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* volume */
+.pl-volume {
+  display: flex;
+  align-items: center;
+}
+.pl-volume input {
+  appearance: none;
+  width: 0;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #fff var(--v), rgba(255, 255, 255, 0.3) var(--v));
+  opacity: 0;
+  cursor: pointer;
+  transition: width var(--slow) var(--ease), opacity var(--fast), margin var(--slow) var(--ease);
+}
+.pl-volume:hover input,
+.pl-volume input:focus-visible {
+  width: 110px;
+  margin: 0 10px 0 4px;
+  opacity: 1;
+}
+.pl-volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* direct : le programme en cours */
+.pl-prog {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.pl-prog img {
+  width: 96px;
+  height: 54px;
+  object-fit: contain;
+  flex: none;
+}
+.pl-prog-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.pl-prog-text strong {
+  font-family: var(--font-title);
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-prog-text span {
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-prog-bar {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  max-width: 560px;
+}
+.pl-prog-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+/* menus (pistes, vitesse) */
+.pl-menu {
+  position: absolute;
+  right: clamp(20px, 3vw, 48px);
+  bottom: 96px;
+  display: flex;
+  max-height: min(60vh, 520px);
+  background: rgba(24, 24, 24, 0.96);
+  border-radius: var(--r-m);
+  box-shadow: var(--shadow-card);
+  animation: enter var(--fast) var(--ease) backwards;
+}
+.pl-menu-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 250px;
+  max-width: 360px;
+  padding: 18px 0 10px;
+}
+.pl-menu-col + .pl-menu-col {
+  border-left: 1px solid var(--line);
+}
+.pl-menu-col h3 {
+  padding: 0 22px 10px;
+  font-size: 1.125rem;
+}
+.pl-menu-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+.pl-menu-col button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 22px 9px 14px;
+  text-align: left;
+  color: var(--text-2);
+}
+.pl-menu-col button i {
+  width: 18px;
+  flex: none;
+}
+.pl-menu-col button svg {
+  flex: none;
+}
+.pl-menu-col button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.pl-menu-col button[aria-selected="true"] {
+  color: #fff;
+  font-weight: 600;
+}
+.pl-menu-none {
+  padding: 9px 22px;
+  color: var(--text-3);
+}
+
+/* attente, messages, erreur */
+.pl-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+}
+.pl-center .spinner {
+  border-width: 4px;
+  color: var(--accent);
+}
+.pl-note {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: var(--r-s);
+  background: rgba(20, 20, 20, 0.86);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: enter var(--slow) var(--ease) backwards;
+}
+.pl-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.82);
+}
+.pl-error svg {
+  color: var(--accent);
+}
+.pl-error h2 {
+  font-size: var(--fs-h1);
+  max-width: 22ch;
+}
+.pl-error p {
+  color: var(--text-2);
+  max-width: 52ch;
+}
+.pl-error-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* passer l'intro, épisode suivant */
+.pl-skip {
+  position: absolute;
+  right: clamp(20px, 3vw, 48px);
+  bottom: 150px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(30, 30, 30, 0.78);
+}
+.pl-next {
+  position: absolute;
+  right: clamp(20px, 3vw, 48px);
+  bottom: 150px;
+  width: 340px;
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  background: rgba(24, 24, 24, 0.94);
+  border-radius: var(--r-m);
+  box-shadow: var(--shadow-card);
+}
+.pl-next strong {
+  font-family: var(--font-title);
+  font-size: 1.125rem;
+}
+.pl-next div {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* image dans l'image : une petite fenêtre qu'on déplace en la tenant n'importe où */
+.player-pip {
+  cursor: grab;
+}
+.pip-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+.pip-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pip-bar .pl-btn {
+  width: 36px;
+  height: 36px;
+}
+.pip-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+.player-pip.is-active .pip-bar,
+.player-pip.is-active .pip-play {
+  opacity: 1;
+}
+.pip-progress {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.pip-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
