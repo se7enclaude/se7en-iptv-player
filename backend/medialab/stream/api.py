@@ -1132,6 +1132,25 @@ def register(app: FastAPI, S) -> None:
             store.run("DELETE FROM history WHERE profile=? AND account=? AND type=? AND item=?", (sess.profile, a["id"], body.type, body.item))
         return {"ok": True}
 
+    @app.get("/api/stream/history")
+    async def history_list(limit: int = 60):
+        """Ce qui a été regardé, du plus récent au plus ancien (films, épisodes, chaînes)."""
+        a = sess.require_account()
+        rows = store.q("SELECT type, item, title, logo, position, duration, watched, updated, extra FROM history "
+                       "WHERE profile=? AND account=? ORDER BY updated DESC LIMIT ?", (sess.profile, a["id"], max(1, min(300, limit))))
+        for r in rows:
+            r["extra"] = json.loads(r["extra"] or "{}")
+            r["watched"] = bool(r["watched"])
+            r["progress"] = r["position"] / r["duration"] if r["duration"] else 0
+        return {"items": rows}
+
+    @app.delete("/api/stream/history")
+    async def history_clear():
+        """Efface l'historique du profil : positions de reprise et marques « vu » comprises."""
+        a = sess.require_account()
+        store.run("DELETE FROM history WHERE profile=? AND account=?", (sess.profile, a["id"]))
+        return {"ok": True}
+
     # ---------------------------------------------------------------- enregistrements et rappels
     @app.get("/api/stream/recordings")
     async def recordings():

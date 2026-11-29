@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { api } from "./api/client";
 import { Details } from "./pages/Details";
-import { Home, Soon } from "./pages/Home";
+import { Home } from "./pages/Home";
 import { Importing, Onboarding } from "./pages/Onboarding";
 import { Live } from "./pages/Live";
+import { MyList } from "./pages/MyList";
 import { Player } from "./pages/Player";
+import { SearchPage } from "./pages/Search";
 import { Settings } from "./pages/Settings";
 import { Vod } from "./pages/Vod";
 import { Header } from "./shell/Header";
@@ -76,7 +78,7 @@ export function App() {
           <Header />
           <main>
             {page === "home" ? <Home /> : page === "live" ? <Live /> : page === "movies" ? <Vod kind="movie" /> : page === "series" ? <Vod kind="series" />
-              : page === "settings" ? <Settings /> : <Soon page={page} />}
+              : page === "mylist" ? <MyList /> : page === "search" ? <SearchPage /> : <Settings />}
           </main>
         </div>
         <Details />

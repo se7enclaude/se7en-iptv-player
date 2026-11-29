@@ -1,5 +1,5 @@
-import { RefreshCw, Search, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { RefreshCw, Search, Settings, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Page, useApp } from "../store/app";
 import { activeAccount, useCatalog } from "../store/catalog";
 import { Brand } from "../ui/kit";
@@ -11,6 +11,47 @@ const NAV: { page: Page; label: string }[] = [
   { page: "series", label: "Séries" },
   { page: "mylist", label: "Ma liste" },
 ];
+
+/** The search field: an icon that opens into a field, results as you type. « / » or Ctrl+K from anywhere. */
+function SearchBox() {
+  const query = useApp((s) => s.query);
+  const setQuery = useApp((s) => s.setQuery);
+  const page = useApp((s) => s.page);
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const shown = open || !!query || page === "search";
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? "");
+      if (document.documentElement.classList.contains("watching")) return;
+      if ((e.key === "/" && !typing) || (e.key.toLowerCase() === "k" && e.ctrlKey)) {
+        e.preventDefault();
+        setOpen(true);
+        requestAnimationFrame(() => input.current?.focus());
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const close = () => {
+    setQuery("");
+    setOpen(false);
+    input.current?.blur();
+  };
+  return (
+    <div className={`search ${shown ? "is-open" : ""}`} role="search">
+      <button className="icon-btn" aria-label="Rechercher" tabIndex={shown ? -1 : 0} onClick={() => { setOpen(true); requestAnimationFrame(() => input.current?.focus()); }}>
+        <Search size={20} />
+      </button>
+      <input ref={input} value={query} placeholder="Titres, chaînes, acteurs, genres" aria-label="Rechercher dans le catalogue" tabIndex={shown ? 0 : -1}
+        spellCheck={false} autoComplete="off"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}
+        onBlur={() => !query && setOpen(false)} />
+      {query && <button className="icon-btn search-clear" aria-label="Effacer la recherche" onClick={close}><X size={18} /></button>}
+    </div>
+  );
+}
 
 /** Top bar: see-through over the banner, solid once the page scrolls. */
 export function Header() {
@@ -45,9 +86,7 @@ export function Header() {
             <span className="num">Mise à jour {Math.round(sync.percent)} %</span>
           </span>
         )}
-        <button className="icon-btn" aria-label="Rechercher" aria-current={page === "search" ? "page" : undefined} onClick={() => go("search")}>
-          <Search size={20} />
-        </button>
+        <SearchBox />
         <button className="icon-btn" aria-label="Paramètres" aria-current={page === "settings" ? "page" : undefined} onClick={() => go("settings")}>
           <Settings size={20} />
         </button>

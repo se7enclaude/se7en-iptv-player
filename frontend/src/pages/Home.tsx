@@ -256,21 +256,3 @@ export function Home() {
     </div>
   );
 }
-
-const SOON: Record<string, { title: string; step: string }> = {
-  live: { title: "Direct", step: "Les chaînes et le guide arrivent à l'étape 4." },
-  movies: { title: "Films", step: "Les films arrivent à l'étape 5." },
-  series: { title: "Séries", step: "Les séries arrivent à l'étape 5." },
-  mylist: { title: "Ma liste", step: "Ma liste et l'historique arrivent à l'étape 6." },
-  search: { title: "Recherche", step: "La recherche arrive à l'étape 6." },
-};
-
-export function Soon({ page }: { page: string }) {
-  const s = SOON[page];
-  return (
-    <div className="page page-top enter">
-      <h1>{s?.title}</h1>
-      <p className="muted" style={{ marginTop: 12 }}>{s?.step}</p>
-    </div>
-  );
-}

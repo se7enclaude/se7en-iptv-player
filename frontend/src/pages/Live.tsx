@@ -98,7 +98,7 @@ function Channels({ stamp, category }: { stamp: string; category: string }) {
 const GROW = 72;
 const CH_W = 220;
 
-function ProgrammeDialog({ ch, p, onClose }: { ch: Item; p: Programme; onClose: () => void }) {
+export function ProgrammeDialog({ ch, p, onClose }: { ch: Item; p: Programme; onClose: () => void }) {
   const toast = useApp((s) => s.toast);
   const [reminder, setReminder] = useState<string | null | undefined>(undefined);
   const t = nowS();

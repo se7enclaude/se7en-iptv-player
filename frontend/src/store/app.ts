@@ -23,6 +23,9 @@ interface AppState {
   info: SystemInfo | null;
   settings: AppSettings | null;
   toasts: Toast[];
+  /** Text typed in the search field of the top bar. */
+  query: string;
+  setQuery: (q: string) => void;
   go: (p: Page) => void;
   toast: (t: Omit<Toast, "id">) => void;
   dismiss: (id: number) => void;
@@ -34,6 +37,8 @@ function pageFromHash(): Page {
 }
 
 let toastId = 0;
+/** Where the search was started from: clearing the field goes back there. */
+let before: Page = "home";
 
 export const useApp = create<AppState>((set, get) => ({
   ready: false,
@@ -43,6 +48,15 @@ export const useApp = create<AppState>((set, get) => ({
   info: null,
   settings: null,
   toasts: [],
+  query: "",
+  setQuery: (q) => {
+    const { page } = get();
+    set({ query: q });
+    if (q.trim() && page !== "search") {
+      before = page;
+      location.hash = "/search";
+    } else if (!q.trim() && page === "search") location.hash = `/${before}`;
+  },
   go: (p) => {
     if (p === get().page) {
       window.scrollTo({ top: 0, behavior: "smooth" });

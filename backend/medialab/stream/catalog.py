@@ -237,10 +237,16 @@ def search_all(store: Store, aid: str, profile: str, show_adult: bool, query: st
     if words:
         now = int(time.time())
         where = " AND ".join("e.norm LIKE ?" for _ in words)
-        out["programmes"] = store.q(
-            f"SELECT e.channel, e.start, e.stop, e.title, c.id AS channel_id, c.name AS channel_name, c.logo FROM epg e "
-            f"JOIN channels c ON c.account=e.account AND c.epg_id=e.channel WHERE e.account=? AND {where} AND e.stop>? "
-            "GROUP BY e.channel, e.start ORDER BY e.start LIMIT ?", [aid] + [f"%{w}%" for w in words] + [now - 7 * 86400, limit])
+        cols = ("e.channel, e.start, e.stop, e.title, e.descr, c.id AS channel_id, c.name AS channel_name, c.logo, "
+                "c.archive, c.archive_days")
+        src = f"FROM epg e JOIN channels c ON c.account=e.account AND c.epg_id=e.channel WHERE e.account=? AND {where}"
+        like = [f"%{w}%" for w in words]
+        # d'abord ce qui passe maintenant et ce qui vient ; ensuite ce qui est passé, seulement là où on peut le revoir
+        coming = store.q(f"SELECT {cols} {src} AND e.stop>? GROUP BY e.channel, e.start ORDER BY e.start LIMIT ?",
+                         [aid] + like + [now, limit])
+        past = store.q(f"SELECT {cols} {src} AND e.stop<=? AND e.start>? AND c.archive>0 GROUP BY e.channel, e.start "
+                       "ORDER BY e.start DESC LIMIT ?", [aid] + like + [now, now - 7 * 86400, max(0, limit - len(coming))])
+        out["programmes"] = coming + [p for p in past if p["start"] > now - (p["archive_days"] or 7) * 86400]
     else:
         out["programmes"] = []
     return out

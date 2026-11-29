@@ -1,0 +1,226 @@
+/* ------------------------------------------------------------------ recherche : le champ de l'en-tête */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+  transition: background var(--slow) var(--ease), border-color var(--slow) var(--ease);
+}
+.search input {
+  width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  opacity: 0;
+  transition: width var(--slow) var(--ease), opacity var(--fast);
+}
+.search input::placeholder {
+  color: var(--text-3);
+}
+.search input:focus,
+.search input:focus-visible {
+  outline: none;
+}
+.search.is-open {
+  background: rgba(0, 0, 0, 0.78);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.search.is-open input {
+  width: clamp(180px, 22vw, 300px);
+  opacity: 1;
+  padding-right: 8px;
+}
+.search.is-open .icon-btn:first-child {
+  pointer-events: none;
+}
+.search-clear {
+  width: 32px;
+  height: 32px;
+  margin-right: 3px;
+  color: var(--text-2);
+}
+
+/* résultats */
+.sr {
+  display: grid;
+  gap: 40px;
+  transition: opacity var(--fast);
+}
+.sr.is-stale {
+  opacity: 0.55;
+}
+.sr-section h2 {
+  font-size: 1.3125rem;
+  margin-bottom: 14px;
+}
+.sr-section h2 .num {
+  font-family: var(--font-text);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  margin-left: 6px;
+}
+.sr-grid {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 22px !important;
+}
+.sr-hint {
+  padding: 8vh 0;
+  display: grid;
+  gap: 12px;
+}
+.sr-hint h1 {
+  font-size: var(--fs-h1);
+}
+.sr-progs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 980px;
+}
+.sr-progs button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 18px 10px 10px;
+  border-radius: var(--r-m);
+  background: var(--surface-1);
+  text-align: left;
+  transition: background var(--fast);
+}
+.sr-progs button:hover,
+.sr-progs button:focus-visible {
+  background: var(--surface-2);
+}
+.sr-prog-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sr-prog-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-prog-text span,
+.sr-prog-when {
+  font-size: var(--fs-small);
+}
+
+/* ------------------------------------------------------------------ ma liste et historique */
+.mylist {
+  padding: calc(var(--header-h) + 40px) 0 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.mylist-title {
+  font-size: var(--fs-h1);
+  padding: 0 var(--gutter);
+  margin-bottom: 10px;
+}
+.mylist-empty {
+  padding: 8px var(--gutter) 24px;
+}
+.history {
+  padding: 24px var(--gutter) 0;
+  max-width: calc(1080px + 2 * var(--gutter));
+}
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.history-head h2 {
+  font-size: 1.3125rem;
+}
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.history-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.history-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 16px 8px 8px;
+  border-radius: var(--r-m);
+  background: var(--surface-1);
+  text-align: left;
+  transition: background var(--fast);
+}
+.history-main:hover,
+.history-main:focus-visible {
+  background: var(--surface-2);
+}
+.history-thumb {
+  position: relative;
+  width: 96px;
+  height: 54px;
+  border-radius: var(--r-s);
+  overflow: hidden;
+  background: linear-gradient(160deg, #2e2e2e, #1b1b1b);
+}
+.history-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.history-thumb.is-logo img {
+  object-fit: contain;
+  padding: 6px;
+}
+.history-main:hover .ep-play,
+.history-main:focus-visible .ep-play {
+  opacity: 1;
+}
+.history-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.history-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-text span {
+  font-size: var(--fs-small);
+}
+.history-state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.history-state .ch-bar {
+  flex: 1;
+}
+.history-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+}

@@ -53,6 +53,7 @@ export const PosterCard = memo(function PosterCard({ item, kind, width }: { item
           {item.rating ? <><Star size={12} fill="currentColor" /> {Number(item.rating).toFixed(1)}</> : null}
           {item.rating && meta ? " · " : ""}{meta}
         </span>
+        {item.why && <span className="card-meta dim">{item.why}</span>}
       </span>
     </button>
   );

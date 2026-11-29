@@ -153,6 +153,17 @@ def test_full_flow(api, server, tmp_path):
 
 
 
+def test_history_list_and_clear(api):
+    movies = api.get("/api/stream/items/movie?limit=2", headers=H).json()["items"]
+    api.post("/api/stream/watched", headers=H, json={"type": "movie", "item": movies[0]["id"], "on": True})
+    rows = api.get("/api/stream/history", headers=H).json()["items"]
+    mine = [r for r in rows if r["type"] == "movie" and r["item"] == movies[0]["id"]]
+    assert mine and mine[0]["watched"] is True and mine[0]["progress"] == 1
+    assert rows == sorted(rows, key=lambda r: -r["updated"])
+    assert api.delete("/api/stream/history", headers=H).json() == {"ok": True}
+    assert api.get("/api/stream/history", headers=H).json()["items"] == []
+
+
 def test_phone_remote(tmp_path):
     """La télécommande : rien sans la clé ; avec elle, l'état et les commandes passent par les fonctions de l'appli."""
     from medialab.stream.remote import Remote

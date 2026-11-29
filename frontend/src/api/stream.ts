@@ -242,7 +242,9 @@ export interface VodInfo extends Item, Rich {
 }
 
 export interface HistoryRow {
-  type: "movie" | "episode";
+  type: "movie" | "episode" | "live";
+  watched?: boolean;
+  updated?: number;
   item: string;
   title: string;
   logo?: string;
@@ -375,7 +377,7 @@ export const stream = {
       60_000,
     ),
   channelEpg: (id: string) => cached<{ programmes: Programme[] }>(`${S}/channel/${enc(id)}/epg`, 60_000),
-  search: (q: string) => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string })[] }>(`${S}/search?q=${enc(q)}`),
+  search: (q: string) => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string; archive?: number; archive_days?: number })[] }>(`${S}/search?q=${enc(q)}`),
   vod: (id: string) => api.get<VodInfo>(`${S}/vod/${enc(id)}`),
   versions: (type: "movie" | "series", id: string) =>
     api.get<{ tmdb: string | null; imdb?: string | null; versions: WorkVersion[] }>(`${S}/versions/${type}/${enc(id)}`),
@@ -387,6 +389,8 @@ export const stream = {
   hide: (type: string, item: string, on: boolean) => api.post(`${S}/hidden`, { type, item, on }),
   hidden: () => api.get<{ items: { type: string; item: string; name: string }[] }>(`${S}/hidden`),
   watched: (type: string, item: string, on: boolean) => api.post(`${S}/watched`, { type, item, on }),
+  history: (limit = 80) => api.get<{ items: HistoryRow[] }>(`${S}/history?limit=${limit}`),
+  clearHistory: () => api.del(`${S}/history`),
   play: (b: { type: string; id: string; start?: number; stop?: number; title?: string; series?: string; resume?: boolean }) =>
     api.post<{ item: PlayerState["item"]; resumed_at?: number }>(`${S}/play`, b),
   rect: (r: { x: number; y: number; w: number; h: number; dpr: number; visible: boolean; radius: number }) => quiet.put(`${S}/player/rect`, r),
