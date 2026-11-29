@@ -1,4 +1,4 @@
-import { Bell, BellOff, ChevronLeft, ChevronRight, History, Play, Star } from "lucide-react";
+import { Bell, BellOff, ChevronLeft, ChevronRight, Disc, History, Play, Star } from "lucide-react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Category, Item, Programme, pic, stream } from "../api/stream";
 import { play, toggleFav, useFav } from "../store/actions";
@@ -129,6 +129,12 @@ export function ProgrammeDialog({ ch, p, onClose }: { ch: Item; p: Programme; on
     <Dialog title={p.title} onClose={onClose}
       actions={<>
         <Button variant="ghost" onClick={onClose}>Fermer</Button>
+        {!past && (
+          <Button onClick={() => stream.record({ channel: ch.id, title: p.title, start: p.start, stop: p.stop, source: "live" })
+            .then(() => { toast({ kind: "success", title: airing ? "Enregistrement lancé" : "Enregistrement programmé", body: p.title }); onClose(); }).catch(toastError)}>
+            <Disc size={18} /> Enregistrer
+          </Button>
+        )}
         {!past && !airing && reminder !== undefined && (
           <Button onClick={remind}>{reminder ? <><BellOff size={18} /> Annuler le rappel</> : <><Bell size={18} /> Me le rappeler</>}</Button>
         )}

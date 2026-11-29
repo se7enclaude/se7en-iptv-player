@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api/client";
 import { Details } from "./pages/Details";
 import { Home } from "./pages/Home";
@@ -8,6 +8,7 @@ import { MyList } from "./pages/MyList";
 import { Player } from "./pages/Player";
 import { SearchPage } from "./pages/Search";
 import { Settings } from "./pages/Settings";
+import { ProfileGate } from "./pages/SettingsMore";
 import { Vod } from "./pages/Vod";
 import { Header } from "./shell/Header";
 import { boot, useApp } from "./store/app";
@@ -24,6 +25,12 @@ export function App() {
   const account = useCatalog((s) => activeAccount(s.state));
   const sync = useCatalog((s) => (account ? s.sync[account.id] : undefined));
   const watching = usePlayer((s) => !!s.target);
+  const profiles = useCatalog((s) => s.state?.profiles.length ?? 0);
+  // decided once, when the app opens: a profile added later in the settings does not bring the question back
+  const [picked, setPicked] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (loaded && picked === null) setPicked(profiles <= 1);
+  }, [loaded, picked, profiles]);
   // the page under the player is put away while it plays (the picture shows through): give its place back after
   const scroll = useRef(0);
   useLayoutEffect(() => {
@@ -70,6 +77,8 @@ export function App() {
         </div>
       );
     if (!account) return <Onboarding />;
+    // several profiles: « Qui regarde ? » first, at every launch
+    if (picked === false) return <ProfileGate onPicked={() => setPicked(true)} />;
     // a source that never finished its first import has nothing to show yet
     if (!account.synced && page !== "settings") return <Importing account={account} sync={sync} />;
     return (

@@ -410,3 +410,34 @@ a {
   border-radius: 4px;
   transition: width var(--slow) linear;
 }
+
+/* ------------------------------------------------------------------ navigation au clavier et à la manette */
+button,
+a,
+input,
+select {
+  scroll-margin: calc(var(--header-h) + 28px) 64px 40px;
+}
+html[data-nav="keys"] :focus {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+html[data-nav="keys"] .card:focus {
+  outline-offset: 0;
+  transform: scale(1.07);
+  box-shadow: var(--shadow-card);
+}
+html[data-nav="keys"] .card:focus .card-info,
+html[data-nav="keys"] .card:focus .card-center {
+  opacity: 1;
+  transform: none;
+}
+html[data-nav="keys"] .card:focus .card-foot {
+  opacity: 0;
+}
+html[data-nav="keys"] .card-resume:focus .card-foot {
+  opacity: 1;
+}
+html[data-nav="keys"] body {
+  cursor: none;
+}

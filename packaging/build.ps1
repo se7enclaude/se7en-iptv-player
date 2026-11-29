@@ -1,11 +1,11 @@
 <#
-  se7en — full Windows build.
+  se7en IPTV Player — full Windows build.
 
     powershell -ExecutionPolicy Bypass -File packaging\build.ps1
     powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Repo "moncompte/se7en"   # enables automatic updates
 
   Outputs (dist\):
-    se7en\                      unpacked app (se7en.exe, se7en-cli.exe, bin\ with every component)
+    se7en-iptv-player\          unpacked app (se7en-iptv-player.exe, bin\ with FFmpeg and libmpv)
     se7en-IPTV-Player-Setup-<ver>.exe       full installer: send this one to people (works offline)
     se7en-IPTV-Player-Update-<ver>.exe      program-only package downloaded by automatic updates
     se7en-IPTV-Player-Portable-<ver>.zip    portable edition (data stays next to the exe)
@@ -76,7 +76,7 @@ if (Test-Path $cfg) {
 if ($Repo) { Write-Host "Automatic updates from github.com/$Repo" -ForegroundColor Green }
 else { Write-Host "No update repository configured (pass -Repo owner/name)" -ForegroundColor Yellow }
 
-Step "Bundling components (FFmpeg, Deno, Whisper, llama.cpp, face detector)"
+Step "Bundling components (FFmpeg, libmpv)"
 & $Py packaging\fetch_components.py
 if ($LASTEXITCODE -ne 0) { throw "Component bundling failed" }
 

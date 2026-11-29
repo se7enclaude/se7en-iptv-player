@@ -3,30 +3,43 @@
 **[Télécharger se7en IPTV Player](https://github.com/se7enclaude/se7en-iptv-player/releases/latest/download/se7en-IPTV-Player-Setup.exe)**
 (ou depuis Seventh OS)
 
-Lecteur IPTV pour Windows : ton abonnement **Xtream Codes** (serveur, utilisateur, mot de passe) ou ta liste
-**M3U / M3U8** avec un guide **XMLTV**. se7en IPTV Player ne fournit aucune chaîne, aucune liste ni aucun abonnement.
+Lecteur IPTV pour Windows, présenté comme une plateforme de streaming : ton abonnement **Xtream Codes** (serveur,
+identifiant, mot de passe) ou ta liste **M3U / M3U8**, avec un guide **XMLTV**. se7en IPTV Player ne fournit aucune
+chaîne, aucune liste ni aucun abonnement.
 
-- TV en direct : catégories, favoris, zapping au clavier, guide des programmes en grille sur 7 jours, rappels.
-- Films et séries : fiches, reprise, épisode suivant, « Continuer à regarder ».
-- Replay (catch-up) et enregistrements FFmpeg en copie de flux, sans jamais dépasser `max_connections`.
-- Plusieurs abonnements, profils, contrôle parental par code, sauvegarde chiffrée.
-- Identifiants chiffrés par Windows (DPAPI), adresses de flux masquées dans les journaux.
+- **Accueil** : bannière à la une, carrousels Reprendre la lecture, Ma liste et catégories de ta source.
+- **Direct** : chaînes par catégorie, programme en cours et suivant, guide en grille, replay, rappels, enregistrements.
+- **Films et séries** : fiches détaillées, saisons et épisodes, reprise à la position exacte, épisode suivant automatique.
+- **Recherche** instantanée, tolérante aux fautes de frappe.
+- **Lecteur** libmpv (MPEG-TS, HLS, H.264, HEVC, AC3, E-AC3 sans conversion) : pistes audio et sous-titres, plein écran,
+  image dans l'image, reconnexion automatique.
+- Navigation complète au clavier et à la manette. Profils, contrôle parental, télécommande sur téléphone.
+- Identifiants gardés dans le Gestionnaire d'identifiants de Windows, adresses de flux masquées dans les journaux.
+
+## Raccourcis
+
+| Partout | Lecteur |
+|---|---|
+| Flèches : se déplacer · Entrée : valider · Échap : revenir | Espace : pause · ← → : ±10 s · ↑ ↓ : volume (direct : zapping) |
+| `/` ou Ctrl+K : rechercher | F : plein écran · P : image dans l'image · M : son · S : pistes |
+
+Manette : croix ou stick pour se déplacer, A valide, B revient, X ouvre les pistes, Y le plein écran.
 
 ## Code
 
-Base : la même que se7en Clip / se7en Censored (`backend/medialab` en Python + FastAPI, interface React dans
-`frontend`, fenêtre WebView2, installateur Inno Setup, mises à jour par `latest.json`).
-
-- `backend/medialab/stream/xtream.py`, `m3u.py`, `xmltv.py` : clients et analyseurs tolérants.
-- `backend/medialab/stream/store.py`, `sync.py`, `catalog.py` : cache SQLite, mise à jour en arrière-plan, listes.
-- `backend/medialab/stream/player.py` : libmpv dans une fenêtre enfant de l'appli, bandeau dessiné par mpv (ASS).
-- `backend/medialab/stream/recorder.py` : enregistrements et compteur de connexions.
-- `backend/medialab/stream/api.py` : routes HTTP.
+- `backend/medialab` : moteur en Python + FastAPI. `stream/` contient les clients Xtream, M3U et XMLTV, la base SQLite
+  (`store.py`), le catalogue et la recherche, le lecteur (`player.py`, libmpv) et les enregistrements. `shell.py` gère
+  la fenêtre : la vidéo est dessinée sous la page web, rendue transparente pendant la lecture.
+- `frontend/src` : interface en React + TypeScript. `pages/` (accueil, direct, films et séries, fiche, lecteur,
+  recherche, paramètres), `ui/` (carrousel et listes virtualisés, cartes, navigation clavier / manette).
+- `packaging/` : PyInstaller, installateur Inno Setup, mises à jour par `latest.json`.
 
 ```
-backend\.venv\Scripts\python -m pytest backend\tests\test_stream_core.py backend\tests\test_stream_api.py
-powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Repo se7enclaude/se7en-iptv-player
-powershell -ExecutionPolicy Bypass -File packaging\publish.ps1
+backend\.venv\Scripts\python -m pytest backend\tests
+backend\.venv\Scripts\python backend\tests\demo_server.py        # faux serveur Xtream pour développer (demo / s3cret)
+backend\.venv\Scripts\python -m medialab --dev                   # moteur seul, puis « npm run dev » dans frontend
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1     # appli + installateur dans dist\
+powershell -ExecutionPolicy Bypass -File packaging\publish.ps1   # publication GitHub
 ```
 
 ## Licence

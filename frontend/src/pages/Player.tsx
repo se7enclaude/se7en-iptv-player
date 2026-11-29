@@ -205,6 +205,8 @@ export function Player() {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.tagName === "INPUT" && e.key !== "Escape") return;
       const k = e.key;
+      // a menu is open: the arrows walk through it (ui/nav), Enter picks
+      if (menu && (k.startsWith("Arrow") || k === " ")) return;
       let done = true;
       if (k === " " || k === "k" || k === "K") cmd("pause").then(refresh);
       else if (k === "ArrowLeft") live ? cmd("zap", -1) : cmd("seek", -10);
@@ -212,6 +214,7 @@ export function Player() {
       else if (k === "ArrowUp" || k === "PageUp") live ? cmd("zap", -1) : cmd("volume", Math.min(100, (st?.volume ?? 100) + 5));
       else if (k === "ArrowDown" || k === "PageDown") live ? cmd("zap", 1) : cmd("volume", Math.max(0, (st?.volume ?? 100) - 5));
       else if (k === "m" || k === "M") cmd("mute");
+      else if (k === "s" || k === "S") setMenu((cur) => (cur === "tracks" ? "" : "tracks"));
       else if (k === "f" || k === "F") setFullscreen();
       else if (k === "p" || k === "P") setPip(!pip);
       else if (k === "Escape") back();
@@ -226,7 +229,12 @@ export function Player() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [live, seekable, st, pip, back, refresh, wake, setFullscreen, setPip]);
+  }, [live, seekable, st, pip, menu, back, refresh, wake, setFullscreen, setPip]);
+
+  // a menu opened from the keyboard or the gamepad: its current choice takes the focus
+  useEffect(() => {
+    if (menu) requestAnimationFrame(() => document.querySelector<HTMLElement>('.pl-menu [aria-selected="true"], .pl-menu button')?.focus());
+  }, [menu]);
 
   // click on the picture: pause / play (a second click within 250 ms means full screen instead)
   const surfaceClick = () => {
