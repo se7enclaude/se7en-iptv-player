@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -135,6 +136,15 @@ def create_app(services: Services) -> FastAPI:
         return {"app": APP_NAME, "version": __version__, "portable": is_portable(), "frozen": is_frozen(),
                 "shell": S.shell, "data_dir": str(paths().data), "logs_dir": str(paths().logs),
                 "plugins": [], "providers": []}
+
+    @app.post("/api/system/ready")
+    async def ui_ready():
+        """The interface tells when its first real screen is drawn: the launch time is written to the log."""
+        if getattr(S, "ready_in", None) is None:
+            import psutil
+            S.ready_in = round(time.time() - psutil.Process().create_time(), 2)
+            log.info("Interface ready %.2f s after launch", S.ready_in)
+        return {"seconds": S.ready_in}
 
     @app.post("/api/system/open")
     async def open_path(body: OpenBody):

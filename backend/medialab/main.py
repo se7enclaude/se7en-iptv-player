@@ -33,6 +33,14 @@ def _single_instance_or_focus(files: list[str] | None = None) -> bool:
     if not info or info.get("shell") is False:  # a server / dev instance without a window: open se7en normally
         return True
     try:
+        # The app was closed abruptly last time (crash, shutdown): its session file is still there. Asking a dead
+        # address costs about 1.5 s on Windows, so check first that the process still exists.
+        import psutil
+        if not psutil.pid_exists(int(info.get("pid") or 0)):
+            return True
+    except Exception:
+        pass
+    try:
         import httpx
         r = httpx.get(f"http://127.0.0.1:{info['port']}/api/health", timeout=1.5)
         if r.status_code == 200:

@@ -47,14 +47,12 @@ class Paths:
     temp: Path
     thumbnails: Path
     components: Path
-    models: Path
-    plugins: Path
     checkpoints: Path
     session: Path
 
     def ensure(self) -> None:
         for p in (self.data, self.logs, self.cache, self.temp, self.thumbnails,
-                  self.components, self.models, self.plugins, self.checkpoints):
+                  self.components, self.checkpoints):
             p.mkdir(parents=True, exist_ok=True)
 
 
@@ -77,8 +75,6 @@ def paths() -> Paths:
         temp=data / "temp",
         thumbnails=data / "cache" / "thumbnails",
         components=data / "components",
-        models=data / "models",
-        plugins=data / "plugins",
         checkpoints=data / "checkpoints",
         session=data / "session.json",
     )
@@ -105,7 +101,7 @@ def _make_paths(data: Path) -> "Paths":
     p = Paths(
         data=data, db=data / "medialab.db", settings=data / "settings.json", logs=data / "logs",
         cache=data / "cache", temp=data / "temp", thumbnails=data / "cache" / "thumbnails",
-        components=data / "components", models=data / "models", plugins=data / "plugins",
+        components=data / "components",
         checkpoints=data / "checkpoints", session=data / "session.json",
     )
     p.ensure()

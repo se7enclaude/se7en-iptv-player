@@ -60,8 +60,8 @@ async function request<T>(method: string, path: string, body?: unknown, init?: R
     throw new ApiError(
       {
         code: "backend_unreachable",
-        message: "Media Lab's engine is not responding.",
-        hint: "Restart the application. If it keeps happening, check the logs folder.",
+        message: "Le moteur de l'appli ne répond pas.",
+        hint: "Relance se7en IPTV Player. Si ça continue, regarde le dossier des journaux.",
         detail: String(e),
       },
       0,
@@ -99,10 +99,3 @@ export function mediaUrl(path: string): string {
   return `${path}${sep}token=${encodeURIComponent(token)}`;
 }
 
-export function thumbUrl(key?: string | null): string | undefined {
-  return key ? mediaUrl(`/api/thumb/${key}`) : undefined;
-}
-
-export function localMediaUrl(filePath: string): string {
-  return mediaUrl(`/api/media?path=${encodeURIComponent(filePath)}`);
-}
