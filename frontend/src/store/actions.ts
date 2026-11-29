@@ -44,7 +44,16 @@ export function play(t: Target): void {
   usePlayer.getState().open(t);
 }
 
-/** Étape 5 : la fiche détaillée. */
+/* The sheet of a film or a series, shown over the current page. */
+export const useDetails = create<{ target: Target | null }>(() => ({ target: null }));
+
 export function openDetails(t: Target): void {
-  useApp.getState().toast({ kind: "info", title: "Les fiches arrivent à l'étape 5", body: t.title, timeout: 2500 });
+  if (t.kind === "movie" || t.kind === "series") useDetails.setState({ target: t });
+  else play(t); // a channel or an episode has no sheet of its own
+}
+
+window.addEventListener("se7en:page", () => useDetails.setState({ target: null }));
+
+export function closeDetails(): void {
+  useDetails.setState({ target: null });
 }

@@ -12,6 +12,7 @@ import "./styles/app.css";
 import "./styles/home.css";
 import "./styles/player.css";
 import "./styles/live.css";
+import "./styles/details.css";
 
 // a file dropped on the window must not replace the app by the file
 window.addEventListener("dragover", (e) => e.preventDefault());

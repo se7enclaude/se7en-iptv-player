@@ -59,6 +59,7 @@ export const useApp = create<AppState>((set, get) => ({
 }));
 
 window.addEventListener("hashchange", () => {
+  window.dispatchEvent(new Event("se7en:page"));
   useApp.setState({ page: pageFromHash() });
   window.scrollTo(0, 0);
 });
