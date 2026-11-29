@@ -153,6 +153,15 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
     def live(user: str, pw: str, name: str):
         return serve("live", user, pw, name)
 
+    @app.get("/timeshift/{user}/{pw}/{minutes}/{start}/{name}")
+    def replay(user: str, pw: str, minutes: str, start: str, name: str):
+        return serve("live", user, pw, name)
+
+    @app.get("/streaming/timeshift.php")
+    def replay_php(request: Request):
+        q = request.query_params
+        return serve("live", q.get("username") or "", q.get("password") or "", q.get("stream") or "")
+
     @app.get("/movie/{user}/{pw}/{name}")
     def movie(user: str, pw: str, name: str):
         return serve("movie", user, pw, name)

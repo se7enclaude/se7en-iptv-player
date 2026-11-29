@@ -7,10 +7,13 @@ export type Playing = NonNullable<PlayerState["item"]>;
 
 /** What a card or a button points at. */
 export interface Target {
-  kind: "live" | "movie" | "series" | "episode";
+  kind: "live" | "movie" | "series" | "episode" | "replay";
   id: string;
   title: string;
   series?: string;
+  /** Replay: the programme's start and end (seconds since 1970). */
+  start?: number;
+  stop?: number;
 }
 
 interface PlayerStore {
@@ -70,7 +73,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
     try {
       const real = t.kind === "series" ? await episodeOf(t.id) : t;
       if (get().target !== t) return; // closed, or something else asked meanwhile
-      const r = await stream.play({ type: real.kind, id: real.id, series: real.series, title: real.title, resume: opts?.resume ?? true });
+      const r = await stream.play({ type: real.kind, id: real.id, series: real.series, title: real.title, start: real.start, stop: real.stop, resume: opts?.resume ?? true });
       if (get().target !== t) return;
       set({ item: r.item ?? null, target: real, opening: false });
       if (r.resumed_at && r.resumed_at > 30) note(`Reprise à ${clock(r.resumed_at)}`);
@@ -120,6 +123,14 @@ export async function nextEpisode(item: Playing): Promise<void> {
 }
 
 events.on((ev) => {
+  if (ev.type === "stream_reminder") {
+    const d = ev.data;
+    useApp.getState().toast({
+      kind: "info", title: `Ça commence : ${d.title}`, body: d.channel_name, timeout: 20000,
+      action: { label: "Regarder", run: () => usePlayer.getState().open({ kind: "live", id: d.channel, title: d.channel_name ?? "" }) },
+    });
+    return;
+  }
   if (ev.type !== "player") return;
   const d = ev.data;
   const p = usePlayer.getState();

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { api } from "./api/client";
 import { Home, Soon } from "./pages/Home";
 import { Importing, Onboarding } from "./pages/Onboarding";
+import { Live } from "./pages/Live";
 import { Player } from "./pages/Player";
 import { Settings } from "./pages/Settings";
 import { Header } from "./shell/Header";
@@ -72,7 +73,7 @@ export function App() {
         <div className="shell">
           <Header />
           <main>
-            {page === "home" ? <Home /> : page === "settings" ? <Settings /> : <Soon page={page} />}
+            {page === "home" ? <Home /> : page === "live" ? <Live /> : page === "settings" ? <Settings /> : <Soon page={page} />}
           </main>
         </div>
         {watching && <Player />}
