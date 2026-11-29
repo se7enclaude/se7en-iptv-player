@@ -175,7 +175,7 @@ def test_sheet_enrichment_calls_the_extras(tmp_path, monkeypatch):
     from medialab.stream import catalog, tmdb
     monkeypatch.setattr(tmdb, "details", lambda *a, **k: None)
     seen = []
-    monkeypatch.setattr(E, "fill", lambda st, typ, d, t, fetch=None: seen.append((typ, t)) or d.update(imdb_rating=9.2) or d)
+    monkeypatch.setattr(E, "fill", lambda st, typ, d, t, fetch=None, network=True: seen.append((typ, t)) or d.update(imdb_rating=9.2) or d)
     st = Store(tmp_path / "s.db")
     d = catalog.enrich(st, "acc", "movie", {"id": "10", "name": "|FR| Le Parrain", "tmdb_id": "238"}, "p", True, "best")
     assert seen == [("movie", "238")] and d["imdb_rating"] == 9.2
