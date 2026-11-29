@@ -64,15 +64,19 @@ def check_key(key: str) -> bool:
             return False
 
 
-def details(store: Store, kind: str, title: str, year: int | None, tmdb_id: str | int | None = None) -> dict | None:
-    """Fiche TMDB d'un film (kind « movie ») ou d'une série (« tv ») ; None sans clé ou si rien ne correspond."""
+def details(store: Store, kind: str, title: str, year: int | None, tmdb_id: str | int | None = None,
+            network: bool = True) -> dict | None:
+    """Fiche TMDB d'un film (kind « movie ») ou d'une série (« tv ») ; None sans clé ou si rien ne correspond.
+    ``network=False`` : seulement ce qui est déjà en cache (même ancien), sans jamais attendre TMDB."""
     key = get_key(store)
     if not key:
         return None
     cache_key = f"{kind}:{tmdb_id or ''}:{title.lower()}:{year or ''}"
     row = store.one("SELECT data, fetched FROM tmdb WHERE key=?", (cache_key,))
-    if row and time.time() - row["fetched"] < TTL:
+    if row and (time.time() - row["fetched"] < TTL or not network):
         return json.loads(row["data"]) or None
+    if not network:
+        return None
     c, auth = _client(key)
     data: dict = {}
     try:

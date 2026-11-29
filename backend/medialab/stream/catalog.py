@@ -300,14 +300,16 @@ def search_title(name: str) -> tuple[str, int | None]:
     return " ".join(s.replace("|", " ").split()).strip(" -:"), year
 
 
-def enrich(store: Store, aid: str, typ: str, d: dict, profile: str, show_adult: bool, quality: str) -> dict:
+def enrich(store: Store, aid: str, typ: str, d: dict, profile: str, show_adult: bool, quality: str,
+           network: bool = True) -> dict:
     """Ajoute à une fiche : genres, distribution, versions SD / HD / 4K, titres similaires du catalogue, et TMDB si
     une clé est réglée (résumé en français, photos des acteurs, fond, bande-annonce, recommandations)."""
     from . import tmdb
     title, year = search_title(d.get("name") or "")
     tm = None
     try:
-        tm = tmdb.details(store, "movie" if typ == "movie" else "tv", title, d.get("year") or year, d.get("tmdb_id"))
+        tm = tmdb.details(store, "movie" if typ == "movie" else "tv", title, d.get("year") or year, d.get("tmdb_id"),
+                          network=network)
     except MediaLabError as e:
         d["tmdb_error"] = e.message
     genres = [g.strip() for g in re.split(r"[,/|]", d.get("genre") or "") if g.strip()]
@@ -332,7 +334,7 @@ def enrich(store: Store, aid: str, typ: str, d: dict, profile: str, show_adult: 
     try:
         from . import extras
         w = store.one("SELECT tmdb FROM works WHERE account=? AND type=? AND id=?", (aid, typ, d["id"])) or {}
-        extras.fill(store, typ, d, d.get("tmdb_id") or w.get("tmdb"))
+        extras.fill(store, typ, d, d.get("tmdb_id") or w.get("tmdb"), network=network)
     except Exception:  # noqa: BLE001 — une fiche s'ouvre toujours, même sans ces compléments
         import logging
         logging.getLogger("medialab.stream.extras").info("Extras unavailable", exc_info=True)

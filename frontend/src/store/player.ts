@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { PlayerState, clearCache, stream } from "../api/stream";
 import { events } from "../api/ws";
-import { errorText, useApp } from "./app";
+import { errorText, toastError, useApp } from "./app";
 
 export type Playing = NonNullable<PlayerState["item"]>;
 
@@ -29,6 +29,8 @@ interface PlayerStore {
   pip: boolean;
   /** Bumped when the player closes: what depends on the history (« Reprendre la lecture ») reloads. */
   watched: number;
+  /** Sends a command and shows its effect at once (``patch``), without waiting for the engine's answer. */
+  act: (c: string, v?: unknown, patch?: Partial<PlayerState>) => void;
   open: (t: Target, opts?: { resume?: boolean }) => Promise<void>;
   close: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -42,6 +44,9 @@ function clock(s: number): string {
 }
 
 let noteTimer = 0;
+/** Keys of the state changed by a click, kept as shown until this time (the engine's next answers catch up). */
+const held: Record<string, number> = {};
+const HOLD_MS = 1500;
 function note(text: string, ms = 3500): void {
   usePlayer.setState({ note: text });
   window.clearTimeout(noteTimer);
@@ -50,7 +55,9 @@ function note(text: string, ms = 3500): void {
 
 /** A series card says « play »: the episode in progress, else the first one not seen yet, else the very first. */
 async function episodeOf(seriesId: string): Promise<Target> {
-  const info = await stream.series(seriesId);
+  // the episodes already on this PC answer at once; the provider is asked only when there are none yet
+  let info = await stream.series(seriesId, false, true).catch(() => null);
+  if (!info?.seasons.some((s) => s.episodes.length)) info = await stream.series(seriesId);
   const all = info.seasons.flatMap((s) => s.episodes.map((e) => ({ ...e, season: s.season })));
   if (!all.length) throw new Error("Cette série n'a pas encore d'épisode.");
   const e = all.find((x) => x.progress > 0.02 && !x.watched) ?? all.find((x) => !x.watched) ?? all[0];
@@ -67,6 +74,19 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   fullscreen: false,
   pip: false,
   watched: 0,
+
+  act: (c, v, patch) => {
+    if (patch) {
+      const until = performance.now() + HOLD_MS;
+      for (const k of Object.keys(patch)) held[k] = until;
+      set((s) => ({ state: s.state ? { ...s.state, ...patch } : s.state }));
+    }
+    stream.cmd(c, v).catch((e) => {
+      for (const k of Object.keys(patch ?? {})) delete held[k];
+      get().refresh();
+      toastError(e);
+    });
+  },
 
   open: async (t, opts) => {
     set({ target: t, opening: true, error: null, state: null, item: null });
@@ -93,6 +113,13 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
     try {
       const st = await stream.player();
       if (!get().target) return;
+      // a value just changed here wins over an answer that left the engine before the change
+      const now = performance.now();
+      const cur = get().state as Record<string, unknown> | null;
+      for (const [k, until] of Object.entries(held)) {
+        if (until < now) delete held[k];
+        else if (cur && k in cur) (st as unknown as Record<string, unknown>)[k] = cur[k];
+      }
       set(st.playing && st.item ? { state: st, item: st.item } : { state: st });
     } catch {
       /* the engine is restarting, or the app is closing */

@@ -1,19 +1,11 @@
-## se7en IPTV Player 2.0.0
+## se7en IPTV Player 2.0.1
 
-L'appli a été reconstruite : même moteur de lecture, interface entièrement nouvelle.
+- **Lecteur** : pause, lecture, avance, recul, son, vitesse et pistes réagissent à l'instant, sans attendre le moteur.
+- **Lecteur** : un clic là où se trouve un bouton appuie toujours sur ce bouton, même quand les contrôles viennent de se masquer (il ne mettait plus en pause par erreur).
+- **Lecteur** : le clic sur l'image met en pause tout de suite (plus de délai) ; le double-clic passe en plein écran.
+- **Fiches** : elles s'ouvrent instantanément avec l'affiche, la note et l'année, puis se complètent toutes seules. Survoler une affiche prépare sa fiche d'avance.
 
-- **Nouvelle interface** : fond sombre, grande bannière « à la une », rangées en carrousel (Reprendre la lecture, Ma liste, toutes les catégories de ta source), affiches et cartes qui s'animent au survol.
-- **Lecteur** : les contrôles sont désormais ceux de l'interface, par-dessus l'image. Barre de lecture avec aperçu du temps, audio et sous-titres, vitesse, plein écran, image dans l'image (petite fenêtre toujours devant).
-- **Direct** : catégories, liste des chaînes avec le programme en cours et le suivant, guide en grille, replay, rappels et enregistrement depuis la fiche d'un programme.
-- **Films et séries** : grilles par catégorie avec tri, fiches détaillées, saisons et épisodes, reprise à la seconde près, épisode suivant automatique.
-- **Recherche** instantanée sur tout le catalogue, tolérante aux fautes de frappe (« / » ou Ctrl+K).
-- **Clavier et manette** : toute l'appli se parcourt aux flèches ou à la manette.
-- **Identifiants** : les mots de passe et les adresses de liste M3U sont maintenant gardés dans le Gestionnaire d'identifiants de Windows. Tes abonnements actuels y sont déplacés automatiquement au premier lancement.
-- **Plus légère** : l'appli ne contient plus que le lecteur IPTV. Elle démarre en un peu plus d'une seconde.
-
-Ce qui change pour toi : l'interface n'existe plus qu'en français pour l'instant.
-
-Tes listes, tes favoris, ton historique et tes réglages sont gardés.
+Tes listes, tes favoris et tes réglages sont gardés.
 
 ## Installation
 Installe ou mets à jour depuis **Seventh OS**, ou télécharge le setup ci-dessous.

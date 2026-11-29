@@ -32,7 +32,7 @@ _loading = False
 
 
 # ------------------------------------------------------------------ Wikidata
-def facts(store: Store, typ: str, tmdb: str | int, fetch: Callable[[str], dict] | None = None) -> dict:
+def facts(store: Store, typ: str, tmdb: str | int, fetch: Callable[[str], dict] | None = None, network: bool = True) -> dict:
     """{"imdb", "cast": [{name, role, photo}], "director", "trailer"} d'une œuvre, d'après son numéro TMDB."""
     try:
         num = int(str(tmdb).strip())
@@ -42,8 +42,10 @@ def facts(store: Store, typ: str, tmdb: str | int, fetch: Callable[[str], dict] 
     row = store.one("SELECT data, fetched FROM wd_titles WHERE key=?", (key,))
     if row:
         data = json.loads(row["data"])
-        if time.time() - row["fetched"] < (30 if data.get("found") else 1) * 86400:
+        if not network or time.time() - row["fetched"] < (30 if data.get("found") else 1) * 86400:
             return data
+    if not network:
+        return {}
     query = f"""SELECT ?imdb ?yt ?dirLabel ?castLabel ?img ?ord ?links WHERE {{
   ?m wdt:{_PROP.get(typ, 'P4947')} "{num}" .
   OPTIONAL {{ ?m wdt:P345 ?imdb }}
@@ -190,9 +192,9 @@ def build_ratings(gz: bytes, path: Path) -> int:
 
 
 # ------------------------------------------------------------------ fiche
-def fill(store: Store, typ: str, d: dict, tmdb: Any, fetch: Callable[[str], dict] | None = None) -> dict:
+def fill(store: Store, typ: str, d: dict, tmdb: Any, fetch: Callable[[str], dict] | None = None, network: bool = True) -> dict:
     """Complète une fiche (après TMDB s'il y a une clé) : distribution, réalisation, bande-annonce, note IMDb."""
-    f = facts(store, typ, tmdb, fetch) if tmdb else {}
+    f = facts(store, typ, tmdb, fetch, network) if tmdb else {}
     if f.get("cast") and not any(c.get("photo") for c in d.get("cast_list") or []):
         # la liste du fournisseur n'est qu'une suite de noms : celle de Wikidata a les photos
         d["cast_list"] = f["cast"] if len(f["cast"]) >= min(4, len(d.get("cast_list") or [])) else d.get("cast_list")
@@ -203,7 +205,7 @@ def fill(store: Store, typ: str, d: dict, tmdb: Any, fetch: Callable[[str], dict
     imdb = f.get("imdb") or d.get("imdb")
     if imdb:
         d["imdb"] = imdb
-        r = imdb_rating(imdb)
+        r = imdb_rating(imdb, refresh=network)
         if r:
             d["imdb_rating"], d["imdb_votes"] = r["rating"], r["votes"]
     return d

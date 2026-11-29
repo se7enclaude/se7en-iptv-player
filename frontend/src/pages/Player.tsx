@@ -59,7 +59,7 @@ function SeekBar({ position, duration, cached }: { position: number; duration: n
       const to = at(ev.clientX);
       setDrag(null);
       setSent({ to, at: performance.now() }); // the thumb stays where it was dropped until the engine catches up
-      cmd("seek_to", to);
+      usePlayer.getState().act("seek_to", to, { position: to });
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
@@ -88,19 +88,21 @@ function Volume({ st }: { st: PlayerState }) {
   const Icon = v === 0 ? VolumeX : v < 50 ? Volume1 : Volume2;
   return (
     <div className="pl-volume">
-      <button className="pl-btn" onClick={() => cmd("mute")} aria-label={st.muted ? "Rétablir le son" : "Couper le son"} title="Son (M)">
+      <button className="pl-btn" onClick={() => usePlayer.getState().act("mute", undefined, { muted: !st.muted })} aria-label={st.muted ? "Rétablir le son" : "Couper le son"} title="Son (M)">
         <Icon size={26} />
       </button>
       <input type="range" min={0} max={100} value={v} aria-label="Volume" style={{ "--v": `${v}%` } as React.CSSProperties}
-        onChange={(e) => cmd("volume", Number(e.target.value))} />
+        onChange={(e) => usePlayer.getState().act("volume", Number(e.target.value), { volume: Number(e.target.value), muted: false })} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ menus */
 function TrackList({ title, tracks, prop, off }: { title: string; tracks: Track[]; prop: "aid" | "sid"; off?: boolean }) {
-  const refresh = usePlayer((s) => s.refresh);
-  const pick = (v: number | "no") => cmd(prop, v).then(refresh);
+  const all = usePlayer((s) => s.state?.tracks ?? []);
+  const kind = prop === "aid" ? "audio" : "sub";
+  const pick = (v: number | "no") =>
+    usePlayer.getState().act(prop, v, { tracks: all.map((t) => (t.type === kind ? { ...t, selected: t.id === v } : t)) });
   const none = !tracks.some((t) => t.selected);
   return (
     <div className="pl-menu-col">
@@ -132,14 +134,27 @@ export function Player() {
   const note = usePlayer((s) => s.note);
   const fullscreen = usePlayer((s) => s.fullscreen);
   const pip = usePlayer((s) => s.pip);
-  const { close, refresh, open, setFullscreen, setPip } = usePlayer.getState();
+  const { close, refresh, open, setFullscreen, setPip, act } = usePlayer.getState();
   const shell = useApp((s) => s.info?.shell);
   const [active, setActive] = useState(true);
   const [menu, setMenu] = useState<"" | "tracks" | "speed">("");
   const hideTimer = useRef(0);
   const overControls = useRef(false);
-  const clickTimer = useRef(0);
+
   const position = useLivePosition(st);
+  const togglePause = useCallback(() => {
+    const s = usePlayer.getState().state;
+    usePlayer.getState().act("pause", undefined, { paused: !s?.paused });
+  }, []);
+  const seekBy = useCallback((d: number) => {
+    const s = usePlayer.getState().state;
+    const to = Math.max(0, Math.min(s?.duration || Infinity, (s?.position ?? 0) + d));
+    usePlayer.getState().act("seek", d, { position: to });
+  }, []);
+  const setVolume = useCallback((v: number) => {
+    const to = Math.max(0, Math.min(100, Math.round(v)));
+    usePlayer.getState().act("volume", to, { volume: to, muted: false });
+  }, []);
 
   const kind = item?.kind ?? target?.kind ?? "movie";
   const live = kind === "live";
@@ -208,19 +223,19 @@ export function Player() {
       // a menu is open: the arrows walk through it (ui/nav), Enter picks
       if (menu && (k.startsWith("Arrow") || k === " ")) return;
       let done = true;
-      if (k === " " || k === "k" || k === "K") cmd("pause").then(refresh);
-      else if (k === "ArrowLeft") live ? cmd("zap", -1) : cmd("seek", -10);
-      else if (k === "ArrowRight") live ? cmd("zap", 1) : cmd("seek", 10);
-      else if (k === "ArrowUp" || k === "PageUp") live ? cmd("zap", -1) : cmd("volume", Math.min(100, (st?.volume ?? 100) + 5));
-      else if (k === "ArrowDown" || k === "PageDown") live ? cmd("zap", 1) : cmd("volume", Math.max(0, (st?.volume ?? 100) - 5));
-      else if (k === "m" || k === "M") cmd("mute");
+      if (k === " " || k === "k" || k === "K") togglePause();
+      else if (k === "ArrowLeft") live ? cmd("zap", -1) : seekBy(-10);
+      else if (k === "ArrowRight") live ? cmd("zap", 1) : seekBy(10);
+      else if (k === "ArrowUp" || k === "PageUp") live ? cmd("zap", -1) : setVolume((st?.volume ?? 100) + 5);
+      else if (k === "ArrowDown" || k === "PageDown") live ? cmd("zap", 1) : setVolume((st?.volume ?? 100) - 5);
+      else if (k === "m" || k === "M") act("mute", undefined, { muted: !st?.muted });
       else if (k === "s" || k === "S") setMenu((cur) => (cur === "tracks" ? "" : "tracks"));
       else if (k === "f" || k === "F") setFullscreen();
       else if (k === "p" || k === "P") setPip(!pip);
       else if (k === "Escape") back();
       else if (k === "Backspace") live ? cmd("previous") : back();
       else if (/^\d$/.test(k) && live) cmd("digit", k);
-      else if (/^\d$/.test(k) && seekable) cmd("seek_to", (st!.duration! * Number(k)) / 10);
+      else if (/^\d$/.test(k) && seekable) act("seek_to", (st!.duration! * Number(k)) / 10, { position: (st!.duration! * Number(k)) / 10 });
       else done = false;
       if (done) {
         e.preventDefault();
@@ -229,26 +244,18 @@ export function Player() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [live, seekable, st, pip, menu, back, refresh, wake, setFullscreen, setPip]);
+  }, [live, seekable, st, pip, menu, back, wake, setFullscreen, setPip, togglePause, seekBy, setVolume, act]);
 
   // a menu opened from the keyboard or the gamepad: its current choice takes the focus
   useEffect(() => {
     if (menu) requestAnimationFrame(() => document.querySelector<HTMLElement>('.pl-menu [aria-selected="true"], .pl-menu button')?.focus());
   }, [menu]);
 
-  // click on the picture: pause / play (a second click within 250 ms means full screen instead)
+  // click on the picture: pause / play at once; a double click (full screen) brings the pause back as it was
   const surfaceClick = () => {
+    wake();
     if (menu) return setMenu("");
-    if (clickTimer.current) {
-      window.clearTimeout(clickTimer.current);
-      clickTimer.current = 0;
-      return setFullscreen();
-    }
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = 0;
-      if (!live) cmd("pause").then(refresh);
-      wake();
-    }, 250);
+    if (!live) togglePause();
   };
 
   const title = item?.display_title || item?.title || target?.title || "";
@@ -269,7 +276,7 @@ export function Player() {
           <button className="pl-btn" onClick={close} aria-label="Arrêter" title="Arrêter"><X size={20} /></button>
         </div>
         {!live && (
-          <button className="pip-play" onClick={() => cmd("pause").then(refresh)} aria-label={paused ? "Lecture" : "Pause"}>
+          <button className="pip-play" onClick={togglePause} aria-label={paused ? "Lecture" : "Pause"}>
             {waiting && !paused ? <Spinner size={30} /> : paused ? <Play size={34} fill="currentColor" /> : <Pause size={34} fill="currentColor" />}
           </button>
         )}
@@ -278,8 +285,9 @@ export function Player() {
     );
 
   return (
-    <div className={`player ${visible ? "is-active" : "is-idle"}`} onMouseMove={wake} onWheel={(e) => cmd("volume", Math.max(0, Math.min(100, (st?.volume ?? 100) + (e.deltaY < 0 ? 5 : -5))))}>
-      <div className="pl-surface" onClick={surfaceClick} />
+    <div className={`player ${visible ? "is-active" : "is-idle"}`} onMouseMove={wake} onPointerDown={wake}
+      onWheel={(e) => { wake(); setVolume((st?.volume ?? 100) + (e.deltaY < 0 ? 5 : -5)); }}>
+      <div className="pl-surface" onClick={surfaceClick} onDoubleClick={() => setFullscreen()} />
       {!shell && <p className="pl-window-note">Mode navigateur : l'image est dans une fenêtre à part.</p>}
 
       {waiting && !error && (
@@ -338,7 +346,7 @@ export function Player() {
                 <ul role="listbox" aria-label="Vitesse de lecture">
                   {SPEEDS.map((v) => {
                     const on = Math.abs((st?.speed ?? 1) - v) < 0.01;
-                    return <li key={v}><button role="option" aria-selected={on} onClick={() => cmd("speed", v).then(refresh)}>{on ? <Check size={18} /> : <i />}{v === 1 ? "Normale" : `× ${String(v).replace(".", ",")}`}</button></li>;
+                    return <li key={v}><button role="option" aria-selected={on} onClick={() => act("speed", v, { speed: v })}>{on ? <Check size={18} /> : <i />}{v === 1 ? "Normale" : `× ${String(v).replace(".", ",")}`}</button></li>;
                   })}
                 </ul>
               </div>
@@ -362,7 +370,7 @@ export function Player() {
           )}
 
           <div className="pl-row">
-            <Ctl label={paused ? "Lecture (Espace)" : "Pause (Espace)"} onClick={() => cmd("pause").then(refresh)}>
+            <Ctl label={paused ? "Lecture (Espace)" : "Pause (Espace)"} onClick={togglePause}>
               {paused ? <Play size={30} fill="currentColor" /> : <Pause size={30} fill="currentColor" />}
             </Ctl>
             {live ? (
@@ -372,8 +380,8 @@ export function Player() {
               </>
             ) : (
               <>
-                <Ctl label="Reculer de 10 s (←)" onClick={() => cmd("seek", -10)}><RotateCcw size={26} /></Ctl>
-                <Ctl label="Avancer de 10 s (→)" onClick={() => cmd("seek", 10)}><RotateCw size={26} /></Ctl>
+                <Ctl label="Reculer de 10 s (←)" onClick={() => seekBy(-10)}><RotateCcw size={26} /></Ctl>
+                <Ctl label="Avancer de 10 s (→)" onClick={() => seekBy(10)}><RotateCw size={26} /></Ctl>
               </>
             )}
             {st && <Volume st={st} />}

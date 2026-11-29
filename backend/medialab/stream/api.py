@@ -970,18 +970,21 @@ def register(app: FastAPI, S) -> None:
         from . import search as smart
         return await run_in_threadpool(smart.search, store, a["id"], sess.profile, sess.show_adult(), q, sess.quality())
 
+    # ``quick`` : la fiche avec ce qui est déjà sur le PC, sans rien demander au réseau (elle s'affiche à l'instant) ;
+    # l'interface redemande ensuite la fiche complète (fournisseur, TMDB, Wikidata) et la complète en place.
     @app.get("/api/stream/vod/{vid}")
-    async def vod(vid: str):
+    async def vod(vid: str, quick: bool = False):
         def run():
             a = sess.require_account()
-            c = client(a) if a["kind"] == "xtream" else None
+            c = client(a) if a["kind"] == "xtream" and not quick else None
             try:
                 d = catalog.vod_info(store, c, a["id"], vid)
             finally:
                 if c:
                     c.close()
             versions.remember_tmdb(store, a["id"], "movie", vid, d.get("tmdb_id"))
-            catalog.enrich(store, a["id"], "movie", d, sess.profile, sess.show_adult(), sess.quality())
+            catalog.enrich(store, a["id"], "movie", d, sess.profile, sess.show_adult(), sess.quality(), network=not quick)
+            d["complete"] = not quick
             d["resume"] = catalog.resume_point(store, sess.profile, a["id"], "movie", vid)
             d["fav"] = bool(store.one("SELECT 1 FROM favorites WHERE profile=? AND account=? AND type='movie' AND item=?",
                                       (sess.profile, a["id"], vid)))
@@ -989,17 +992,18 @@ def register(app: FastAPI, S) -> None:
         return await run_in_threadpool(run)
 
     @app.get("/api/stream/series/{sid}")
-    async def series(sid: str, refresh: bool = False):
+    async def series(sid: str, refresh: bool = False, quick: bool = False):
         def run():
             a = sess.require_account()
-            c = client(a) if a["kind"] == "xtream" else None
+            c = client(a) if a["kind"] == "xtream" and not quick else None
             try:
                 d = catalog.series_info(store, c, a["id"], sid, sess.profile, refresh)
             finally:
                 if c:
                     c.close()
             versions.remember_tmdb(store, a["id"], "series", sid, d.get("tmdb_id"))
-            catalog.enrich(store, a["id"], "series", d, sess.profile, sess.show_adult(), sess.quality())
+            catalog.enrich(store, a["id"], "series", d, sess.profile, sess.show_adult(), sess.quality(), network=not quick)
+            d["complete"] = not quick
             d["fav"] = bool(store.one("SELECT 1 FROM favorites WHERE profile=? AND account=? AND type='series' AND item=?",
                                       (sess.profile, a["id"], sid)))
             return d

@@ -196,6 +196,8 @@ export interface SimilarItem {
 
 /** What every film / series sheet gets on top of the provider's data (catalog.enrich). */
 interface Rich {
+  /** False for the quick sheet (only what is already on this PC), true once the provider and TMDB answered. */
+  complete?: boolean;
   cast?: string;
   director?: string;
   genre?: string;
@@ -378,13 +380,13 @@ export const stream = {
     ),
   channelEpg: (id: string) => cached<{ programmes: Programme[] }>(`${S}/channel/${enc(id)}/epg`, 60_000),
   search: (q: string) => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string; archive?: number; archive_days?: number })[] }>(`${S}/search?q=${enc(q)}`),
-  vod: (id: string) => api.get<VodInfo>(`${S}/vod/${enc(id)}`),
+  vod: (id: string, quick = false) => client.get<VodInfo>(`${S}/vod/${enc(id)}${quick ? "?quick=1" : ""}`),
   versions: (type: "movie" | "series", id: string) =>
     api.get<{ tmdb: string | null; imdb?: string | null; versions: WorkVersion[] }>(`${S}/versions/${type}/${enc(id)}`),
   tmdbKey: (key: string) => api.post<{ tmdb: boolean }>(`${S}/tmdb`, { key }),
   remote: () => api.get<RemoteInfo>(`${S}/remote`),
   setRemote: (enabled: boolean, reset = false) => quiet.post<RemoteInfo>(`${S}/remote`, { enabled, reset }),
-  series: (id: string, refresh = false) => api.get<SeriesInfo>(`${S}/series/${enc(id)}?refresh=${refresh}`),
+  series: (id: string, refresh = false, quick = false) => client.get<SeriesInfo>(`${S}/series/${enc(id)}?refresh=${refresh}${quick ? "&quick=1" : ""}`),
   favorite: (type: string, item: string, on: boolean) => api.post(`${S}/favorite`, { type, item, on }),
   hide: (type: string, item: string, on: boolean) => api.post(`${S}/hidden`, { type, item, on }),
   hidden: () => api.get<{ items: { type: string; item: string; name: string }[] }>(`${S}/hidden`),

@@ -1,7 +1,7 @@
 import { Check, Play, Plus, Star } from "lucide-react";
 import { MouseEvent, memo, useState } from "react";
 import { HistoryRow, Item, Kind, pic } from "../api/stream";
-import { Target, openDetails, play, toggleFav, useFav } from "../store/actions";
+import { Target, hoverDetails, openDetails, play, toggleFav, useFav } from "../store/actions";
 
 /** Artwork that fades in once decoded; a quiet tile with the title when there is none (or it fails). */
 function Art({ src, width, title, fit = "cover" }: { src?: string | null; width: number; title: string; fit?: "cover" | "contain" }) {
@@ -40,7 +40,8 @@ export const PosterCard = memo(function PosterCard({ item, kind, width }: { item
   const t: Target = { kind, id: item.id, title: item.name };
   const meta = [item.year, item.quality].filter(Boolean).join(" · ");
   return (
-    <button className="card card-poster" onClick={() => openDetails(t)} aria-label={item.name}>
+    <button className="card card-poster" onClick={() => openDetails(t, item)} aria-label={item.name}
+      onMouseEnter={() => hoverDetails(t)} onMouseLeave={() => hoverDetails(null)} onFocus={() => hoverDetails(t)}>
       <Art src={item.logo} width={width} title={item.name} />
       {!!item.progress && item.progress > 0.02 && <span className="card-progress"><i style={{ width: `${Math.min(100, item.progress * 100)}%` }} /></span>}
       <span className="card-info">

@@ -25,6 +25,8 @@ USER, PASS = "demo", "s3cret"
 PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
 DEAD = "100013"  # ce film-là ne répond jamais (404)
+SLOW = ("100015", "100016")
+PROVIDER_DELAY = 1.5  # secondes avant la réponse aux fiches (films, séries)  # fournisseur lent ; le second se fige après quelques secondes de film
 
 LIVE_CATS = ["Généralistes", "Info", "Sport", "Cinéma", "Séries", "Jeunesse", "Documentaires", "Musique", "Régions",
              "Belgique", "Suisse", "Canada", "Royaume-Uni", "Allemagne", "Espagne", "Italie", "Portugal", "Maghreb",
@@ -94,6 +96,7 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
         elif a == "get_vod_streams":
             body = vods
         elif a == "get_vod_info":
+            time.sleep(PROVIDER_DELAY)  # un vrai fournisseur met souvent une à deux secondes à répondre
             i = int(q.get("vod_id") or 100000) - 100000
             body = {"info": {"plot": PLOT, "duration_secs": str(5400 + i % 3000), "duration": "01:42:00", "cast": "Camille Aubrac, Noé Valmont, Inès Kerbrat",
                              "director": "Lou Ferrand", "genre": FILM_CATS[(i * 13) % len(FILM_CATS)], "rating": "7.1",
@@ -104,6 +107,7 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
         elif a == "get_series":
             body = sers
         elif a == "get_series_info":
+            time.sleep(PROVIDER_DELAY)
             sid = int(q.get("series_id") or 0)
             body = {"info": {"name": title((sid - 500000) * 3 + 11), "plot": PLOT, "cast": "Camille Aubrac, Noé Valmont", "genre": "Drame"},
                     "episodes": {str(s): [{"id": str(sid * 100 + s * 20 + e), "episode_num": e, "title": f"Chapitre {e}",
@@ -141,12 +145,41 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
         data = picture(kind, name.split(".")[0])
         return Response(data, media_type="image/png" if kind == "logo" else "image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
-    def serve(kind: str, user: str, pw: str, name: str = ""):
+    def slow_file(f: Path, request: Request | None, stall: bool):
+        """Un fournisseur lent : 1,5 s avant de répondre, débit juste suffisant ; ``stall`` : plus rien après 3 s de film."""
+        size = f.stat().st_size
+        start = 0
+        rng = (request.headers.get("range") if request else "") or ""
+        if rng.startswith("bytes="):
+            start = int(rng[6:].split("-")[0] or 0)
+
+        def body():
+            time.sleep(1.5)
+            sent = 0
+            with f.open("rb") as fh:
+                fh.seek(start)
+                while True:
+                    chunk = fh.read(64 * 1024)
+                    if not chunk:
+                        return
+                    yield chunk
+                    sent += len(chunk)
+                    if stall and sent > 4_000_000:
+                        time.sleep(120)
+                    time.sleep(0.05)  # ~1,3 Mo/s
+        from fastapi.responses import StreamingResponse
+        return StreamingResponse(body(), status_code=206 if rng else 200, media_type="video/x-matroska",
+                                 headers={"Accept-Ranges": "bytes", "Content-Length": str(size - start),
+                                          **({"Content-Range": f"bytes {start}-{size - 1}/{size}"} if rng else {})})
+
+    def serve(kind: str, user: str, pw: str, name: str = "", request: Request | None = None):
         if user != USER or pw != PASS:
             return Response(status_code=403)
         if name.split(".")[0] == DEAD:  # un flux mort, pour voir la reconnexion puis le message d'erreur
             return Response(status_code=404)
         f = media.get(kind)
+        if f and name.split(".")[0] in SLOW:
+            return slow_file(f, request, stall=name.split(".")[0] == SLOW[1])
         return FileResponse(f) if f else Response(status_code=404)
 
     @app.get("/live/{user}/{pw}/{name}")
@@ -163,8 +196,8 @@ def make_app(channels: int = 3000, films: int = 15000, series: int = 3000, media
         return serve("live", q.get("username") or "", q.get("password") or "", q.get("stream") or "")
 
     @app.get("/movie/{user}/{pw}/{name}")
-    def movie(user: str, pw: str, name: str):
-        return serve("movie", user, pw, name)
+    def movie(user: str, pw: str, name: str, request: Request):
+        return serve("movie", user, pw, name, request)
 
     @app.get("/series/{user}/{pw}/{name}")
     def episode(user: str, pw: str, name: str):

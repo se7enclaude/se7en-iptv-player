@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { stream } from "../api/stream";
+import { Item, SeriesInfo, VodInfo, stream } from "../api/stream";
 import { Target, usePlayer } from "./player";
 import { toastError, useApp } from "./app";
 
@@ -44,12 +44,59 @@ export function play(t: Target): void {
   usePlayer.getState().open(t);
 }
 
-/* The sheet of a film or a series, shown over the current page. */
-export const useDetails = create<{ target: Target | null }>(() => ({ target: null }));
+/* The sheet of a film or a series, shown over the current page. ``seed``: what the card already knows (poster,
+ * year, rating…), drawn at once while the sheet loads. */
+export const useDetails = create<{ target: Target | null; seed: Partial<Item> | null }>(() => ({ target: null, seed: null }));
 
-export function openDetails(t: Target): void {
-  if (t.kind === "movie" || t.kind === "series") useDetails.setState({ target: t });
-  else play(t); // a channel or an episode has no sheet of its own
+export function openDetails(t: Target, seed?: Partial<Item>): void {
+  if (t.kind === "movie" || t.kind === "series") {
+    useDetails.setState({ target: t, seed: seed ?? null });
+    prefetchDetails(t);
+  } else play(t); // a channel or an episode has no sheet of its own
+}
+
+type Sheet = VodInfo | SeriesInfo;
+interface Loading {
+  at: number;
+  quick?: Promise<Sheet>;
+  full?: Promise<Sheet>;
+  /** The best answer received so far (full when it is there). */
+  best?: Sheet;
+}
+const sheets = new Map<string, Loading>();
+const SHEET_TTL = 5 * 60_000;
+
+function sheetKey(t: Target): string {
+  return `${t.kind}:${t.id}`;
+}
+
+/** Starts loading a sheet (both stages) if it is not loaded or loading already. */
+export function prefetchDetails(t: Target): Loading {
+  const key = sheetKey(t);
+  let l = sheets.get(key);
+  if (l && Date.now() - l.at < SHEET_TTL) return l;
+  l = { at: Date.now() };
+  const one = (quick: boolean) => (t.kind === "series" ? stream.series(t.id, false, quick) : stream.vod(t.id, quick)) as Promise<Sheet>;
+  const entry = l;
+  entry.quick = one(true).then((r) => (entry.best ??= r, r));
+  entry.full = one(false).then((r) => (entry.best = r, r));
+  entry.quick.catch(() => undefined);
+  entry.full.catch(() => sheets.delete(key)); // an error is not kept: the next opening asks again
+  sheets.set(key, entry);
+  if (sheets.size > 80) sheets.delete(sheets.keys().next().value as string);
+  return entry;
+}
+
+/** A change made from the sheet (vu / non vu, the player closed): the next reading asks again. */
+export function forgetDetails(t: Target): void {
+  sheets.delete(sheetKey(t));
+}
+
+let hoverTimer = 0;
+/** On a card: its sheet is prepared after a short hover (not while sweeping across a row). */
+export function hoverDetails(t: Target | null): void {
+  window.clearTimeout(hoverTimer);
+  if (t) hoverTimer = window.setTimeout(() => prefetchDetails(t), 260);
 }
 
 window.addEventListener("se7en:page", () => useDetails.setState({ target: null }));

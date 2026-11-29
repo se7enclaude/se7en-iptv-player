@@ -2,7 +2,7 @@ import { Check, CheckCircle2, Circle, Clapperboard, Play, Plus, RotateCcw, Star,
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Episode, SeriesInfo, VodInfo, WorkVersion, pic, stream } from "../api/stream";
-import { Target, closeDetails, openDetails, play, toggleFav, useDetails, useFav } from "../store/actions";
+import { Target, closeDetails, forgetDetails, openDetails, play, prefetchDetails, toggleFav, useDetails, useFav } from "../store/actions";
 import { toastError } from "../store/app";
 import { usePlayer } from "../store/player";
 import { Button } from "../ui/kit";
@@ -94,7 +94,10 @@ function Versions({ t, onPick }: { t: Target; onPick: (v: WorkVersion) => void }
 
 function Sheet({ t }: { t: Target }) {
   const series = t.kind === "series";
-  const [info, setInfo] = useState<Info | null>(null);
+  const seed = useDetails((s) => s.seed);
+  // drawn at once: the best sheet already loaded, else what the card knew
+  const [info, setInfo] = useState<Info | null>(() => (prefetchDetails(t).best as Info | undefined) ?? (seed ? ({ ...seed, id: t.id, name: seed.name ?? t.title } as Info) : null));
+  const [complete, setComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [season, setSeason] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -102,17 +105,22 @@ function Sheet({ t }: { t: Target }) {
   const fav = useFav(t.kind, t.id, info?.fav);
   const scroller = useRef<HTMLDivElement>(null);
 
+  const first = useRef(true);
   useEffect(() => {
     let alive = true;
-    (series ? stream.series(t.id) : stream.vod(t.id))
-      .then((r) => alive && (setInfo(r as Info), setError(null)))
-      .catch((e) => alive && setError(e?.message ?? String(e)));
+    // something changed since it was loaded (the player closed, « vu » ticked): ask again, keep showing the old one
+    if (!first.current) forgetDetails(t);
+    first.current = false;
+    const l = prefetchDetails(t);
+    l.quick?.then((r) => alive && !l.best?.complete && setInfo((cur) => (cur?.complete ? cur : (r as Info)))).catch(() => undefined);
+    l.full
+      ?.then((r) => alive && (setInfo(r as Info), setComplete(true), setError(null)))
+      .catch((e) => alive && (setComplete(true), setError(e?.message ?? String(e))));
     return () => {
       alive = false;
     };
-  }, [t.id, series, watched, reload]);
+  }, [t, watched, reload]);
   useEffect(() => {
-    setInfo(null);
     setSeason(null);
     scroller.current?.scrollTo(0, 0);
   }, [t.id]);
@@ -193,7 +201,9 @@ function Sheet({ t }: { t: Target }) {
                     {info.rating ? <span className="hero-rating"><Star size={15} fill="currentColor" /> {Number(info.rating).toFixed(1)}</span> : null}
                     {facts.map((f, i) => <span key={i}>{f}</span>)}
                   </p>
-                  <p className="dt-plot">{info.plot || "Pas de synopsis pour ce titre."}</p>
+                  {info.plot ? <p className="dt-plot">{info.plot}</p>
+                    : !complete ? <div className="dt-wait"><span className="skeleton" /><span className="skeleton" /></div>
+                    : <p className="dt-plot dim">Pas de synopsis pour ce titre.</p>}
                 </div>
                 <dl className="dt-side">
                   {cast.length > 0 && <><dt>Distribution</dt><dd>{cast.slice(0, 6).join(", ")}</dd></>}
@@ -212,7 +222,7 @@ function Sheet({ t }: { t: Target }) {
                       </select>
                     )}
                   </div>
-                  {episodes.length === 0 ? <p className="muted">Aucun épisode disponible pour l'instant.</p> : (
+                  {episodes.length === 0 ? (complete ? <p className="muted">Aucun épisode disponible pour l'instant.</p> : <div className="dt-wait"><span className="skeleton" /><span className="skeleton" /></div>) : (
                     <ul className="eps">
                       {episodes.map((e) => <EpisodeRow key={e.id} e={e} season={shownSeason!} series={t.id} onChanged={() => setReload((n) => n + 1)} />)}
                     </ul>

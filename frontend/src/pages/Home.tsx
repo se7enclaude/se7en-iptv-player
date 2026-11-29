@@ -1,7 +1,7 @@
 import { Info, Play, Star } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { Home as HomeData, Item, Kind, VodInfo, pic, stream } from "../api/stream";
-import { openDetails, play, useFavs } from "../store/actions";
+import { hoverDetails, openDetails, play, useFavs } from "../store/actions";
 import { activeAccount, useCatalog } from "../store/catalog";
 import { usePlayer } from "../store/player";
 import { ChannelCard, PosterCard, ResumeCard } from "../ui/Card";
@@ -56,7 +56,7 @@ function Hero({ item }: { item: Item }) {
         {plot ? <p className="hero-plot">{plot}</p> : info ? null : <p className="hero-plot hero-plot-wait"><span className="skeleton" /><span className="skeleton" /></p>}
         <div className="hero-actions">
           <Button variant="light" size="lg" onClick={() => play(t)}><Play size={20} fill="currentColor" /> Lecture</Button>
-          <Button size="lg" onClick={() => openDetails(t)}><Info size={20} /> Plus d'infos</Button>
+          <Button size="lg" onClick={() => openDetails(t, item)} onMouseEnter={() => hoverDetails(t)}><Info size={20} /> Plus d'infos</Button>
         </div>
       </div>
     </section>
