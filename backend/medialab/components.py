@@ -48,27 +48,9 @@ class ComponentSpec:
 
 
 SPECS: dict[str, ComponentSpec] = {
-    "ffmpeg": ComponentSpec("ffmpeg", "FFmpeg", "Merging, conversion, metadata, video encoding",
-                            ("ffmpeg", "ffprobe"), "download, upscale"),
-    "realesrgan": ComponentSpec("realesrgan", "Real-ESRGAN (ncnn-Vulkan)",
-                                "AI upscaling on any Vulkan GPU (NVIDIA, AMD, Intel)",
-                                ("realesrgan-ncnn-vulkan",), "upscale"),
-    "deno": ComponentSpec("deno", "Deno (JavaScript runtime)",
-                          "Required by the engine for complete YouTube format lists", ("deno",), "download"),
-    "realcugan": ComponentSpec("realcugan", "Real-CUGAN (ncnn-Vulkan)", "Anime / cartoon upscaling, 2x-4x",
-                               ("realcugan-ncnn-vulkan",), "upscale"),
-    "rife": ComponentSpec("rife", "RIFE (ncnn-Vulkan)", "Frame interpolation: smoother videos (30 → 60 fps)",
-                          ("rife-ncnn-vulkan",), "upscale"),
-    "whisper": ComponentSpec("whisper", "Whisper (whisper.cpp)", "Speech recognition for automatic subtitles",
-                             ("whisper-cli", "whisper-vad-speech-segments"), "subtitles"),
-    "llama": ComponentSpec("llama", "llama.cpp (Vulkan)", "Local language model: subtitle correction and translation",
-                           ("llama-server",), "subtitles"),
+    "ffmpeg": ComponentSpec("ffmpeg", "FFmpeg", "Enregistrements et replay enregistré", ("ffmpeg", "ffprobe"), "stream"),
     "mpv": ComponentSpec("mpv", "Lecteur vidéo (libmpv)", "Le moteur qui lit les chaînes, films et séries (fourni avec l'appli)",
                          (), "stream"),
-    "ytdlp": ComponentSpec("ytdlp", "yt-dlp engine update", "Latest extractors without reinstalling se7en",
-                           (), "download", optional=True),
-    "aria2": ComponentSpec("aria2", "aria2", "Optional multi-connection downloader for direct files",
-                           ("aria2c",), "download", optional=True),
 }
 
 _settings_overrides: dict[str, str] = {}
@@ -76,8 +58,8 @@ _cache: dict[str, str | None] = {}
 _install_lock = threading.Lock()
 
 
-def set_overrides(ffmpeg: str = "", realesrgan: str = "", aria2c: str = "") -> None:
-    _settings_overrides.update({"ffmpeg": ffmpeg, "realesrgan-ncnn-vulkan": realesrgan, "aria2c": aria2c})
+def set_overrides(ffmpeg: str = "") -> None:
+    _settings_overrides.update({"ffmpeg": ffmpeg})
     _cache.clear()
 
 
@@ -142,7 +124,7 @@ def require(binary: str) -> str:
             f"{binary} is not installed.",
             "Install it from Settings › Components (one click).",
             False,
-            extra={"component": "realesrgan" if "realesrgan" in binary else comp},
+            extra={"component": comp},
         )
     return path
 
@@ -162,39 +144,6 @@ def _version_of(binary_path: str, args: list[str], pattern: str) -> str | None:
         return None
 
 
-def ytdlp_version() -> str | None:
-    try:
-        import yt_dlp.version
-        return yt_dlp.version.__version__
-    except Exception:
-        return None
-
-
-def _zip_ytdlp_version(engine: Path) -> str | None:
-    """Version of a downloaded yt-dlp zipapp, read without importing it."""
-    try:
-        with zipfile.ZipFile(engine) as z:
-            text = z.read("yt_dlp/version.py").decode("utf-8", "replace")
-        m = re.search(r"__version__\s*=\s*['\"]([^'\"]+)", text)
-        return m.group(1) if m else None
-    except (OSError, KeyError, zipfile.BadZipFile):
-        return None
-
-
-def _bundled_ytdlp_version() -> str | None:
-    """Version of the yt-dlp shipped inside the app (package metadata, read without importing it)."""
-    try:
-        from importlib.metadata import version
-        return version("yt-dlp")
-    except Exception:
-        return None
-
-
-def _newer(a: str | None, b: str | None) -> bool:
-    na, nb = (tuple(int(x) for x in re.findall(r"\d+", v or "")) for v in (a, b))
-    return bool(na) and (not nb or na > nb)
-
-
 def status() -> list[dict]:
     items = []
     ff = find_binary("ffmpeg")
@@ -205,36 +154,10 @@ def status() -> list[dict]:
         "path": ff,
         "version": _version_of(ff, ["-version"], r"ffmpeg version (\S+)") if ff else None,
     })
-    rs = find_binary("realesrgan-ncnn-vulkan")
-    items.append({**_spec_dict("realesrgan"), "installed": bool(rs), "path": rs,
-                  "version": "20220424" if rs else None})
-    rt = js_runtime()
-    deno_item = _spec_dict("deno")
-    if rt and rt[0] != "deno":
-        deno_item["name"] = f"JavaScript runtime ({ {'node': 'Node.js', 'bun': 'Bun'}.get(rt[0], rt[0]) } detected)"
-    items.append({**deno_item, "installed": bool(rt), "path": rt[1] if rt else None,
-                  "version": (_version_of(rt[1], ["--version"], r"(?:deno\s+)?v?(\d+\.\d+\.\d+)") if rt else None),
-                  "runtime": rt[0] if rt else None})
-    engine_zip = paths().components / "ytdlp" / "yt-dlp.zip"
-    loaded = ytdlp_version()
-    zip_version = _zip_ytdlp_version(engine_zip) if engine_zip.exists() else None
-    items.append({**_spec_dict("ytdlp"), "installed": True,
-                  "path": str(engine_zip) if engine_zip.exists() and zip_version == loaded else "bundled",
-                  "version": loaded,
-                  # downloaded but not active yet: the app must restart to load it
-                  "pending_version": zip_version if _newer(zip_version, loaded) else None})
-    for cid, binary, version in (("realcugan", "realcugan-ncnn-vulkan", "20220728"),
-                                 ("rife", "rife-ncnn-vulkan", "20221029 · v4.6"),
-                                 ("whisper", "whisper-cli", "b5130"), ("llama", "llama-server", "b11284")):
-        b = find_binary(binary)
-        items.append({**_spec_dict(cid), "installed": bool(b), "path": b, "version": version if b else None})
     from .stream.player import mpv_dir
     md = mpv_dir()
     items.append({**_spec_dict("mpv"), "installed": bool(md), "path": str(md) if md else None,
                   "version": "shinchiro 20261021" if md else None})
-    ar = find_binary("aria2c")
-    items.append({**_spec_dict("aria2"), "installed": bool(ar), "path": ar,
-                  "version": _version_of(ar, ["--version"], r"aria2 version (\S+)") if ar else None})
     from . import component_updates
     return component_updates.annotate(items)
 
@@ -247,11 +170,6 @@ def _spec_dict(cid: str) -> dict:
 
 # -------------------------------------------------------------- installers
 GITHUB_API = "https://api.github.com/repos/{repo}/releases/latest"
-REALESRGAN_URL = ("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/"
-                  "realesrgan-ncnn-vulkan-20220424-windows.zip")
-YTDLP_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
-YTDLP_SUMS = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
-ARIA2_URL = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
 
 
 def _client() -> httpx.Client:
@@ -310,8 +228,6 @@ def _extract(zip_path: Path, target: Path) -> None:
 def is_installed(cid: str) -> bool:
     if cid == "ffmpeg":
         return bool(find_binary("ffmpeg") and find_binary("ffprobe"))
-    if cid == "deno":
-        return js_runtime() is not None
     if cid == "mpv":
         from .stream.player import mpv_dir
         return mpv_dir() is not None
@@ -360,20 +276,13 @@ def install(cid: str, progress: Callable[[int, int], None] | None = None, wait: 
     try:
         bus.publish("component", {"id": cid, "state": "starting"})
         log.info("Installing component %s", cid)
-        {"ffmpeg": _install_ffmpeg, "realesrgan": _install_realesrgan, "deno": _install_deno,
-         "ytdlp": _install_ytdlp, "aria2": _install_aria2, "realcugan": _install_realcugan,
-         "rife": _install_rife, "mpv": _install_mpv, "whisper": _install_whisper,
-         "llama": _install_llama}[cid]()
+        {"ffmpeg": _install_ffmpeg, "mpv": _install_mpv}[cid]()
         _cache.clear()
-        if cid == "ytdlp":
-            ver = _zip_ytdlp_version(paths().components / "ytdlp" / "yt-dlp.zip")
-        else:
-            ver = next((s.get("version") for s in status() if s["id"] == cid), None)
+        ver = next((s.get("version") for s in status() if s["id"] == cid), None)
         from . import component_updates
         component_updates.record_install(cid, ver, _last_digest.get(cid))
         _cache.clear()
-        if cid != "ytdlp":
-            bus.publish("component", {"id": cid, "state": "installed", "version": ver})
+        bus.publish("component", {"id": cid, "state": "installed", "version": ver})
         log.info("Component %s installed (%s)", cid, ver)
         return next(s for s in status() if s["id"] == cid)
     except MediaLabError as e:
@@ -417,17 +326,6 @@ def _install_ffmpeg() -> None:
     zip_path.unlink(missing_ok=True)
 
 
-def _install_realesrgan() -> None:
-    zip_path = paths().temp / "realesrgan.zip"
-    _download(REALESRGAN_URL, zip_path, "realesrgan")
-    bus.publish("component", {"id": "realesrgan", "state": "extracting"})
-    target = paths().components / "realesrgan"
-    _extract(zip_path, target)
-    for demo in ("input.jpg", "input2.jpg", "onepiece_demo.mp4", "vcomp140d.dll"):  # sample files, debug DLL
-        (target / demo).unlink(missing_ok=True)
-    zip_path.unlink(missing_ok=True)
-
-
 REALCUGAN_URL = ("https://github.com/nihui/realcugan-ncnn-vulkan/releases/download/20220728/"
                  "realcugan-ncnn-vulkan-20220728-windows.zip")
 REALCUGAN_SHA = "c6e08d46c11704b1e3a1ada9ddd591cb5005f52f132136c8633ba25def400e01"
@@ -464,66 +362,15 @@ def _verified_zip(url: str, sha: str, cid: str) -> Path:
     return zip_path
 
 
-def _install_realcugan() -> None:
-    z = _verified_zip(REALCUGAN_URL, REALCUGAN_SHA, "realcugan")
-    bus.publish("component", {"id": "realcugan", "state": "extracting"})
-    _extract_members(z, paths().components / "realcugan",
-                     lambda rel: rel.startswith("models-se/") or rel in ("realcugan-ncnn-vulkan.exe", "vcomp140.dll", "LICENSE"))
-    z.unlink(missing_ok=True)
-
-
-def _install_rife() -> None:
-    z = _verified_zip(RIFE_URL, RIFE_SHA, "rife")
-    bus.publish("component", {"id": "rife", "state": "extracting"})
-    _extract_members(z, paths().components / "rife",
-                     lambda rel: rel.startswith("rife-v4.6/") or rel in ("rife-ncnn-vulkan.exe", "vcomp140.dll", "LICENSE"))
-    z.unlink(missing_ok=True)
-
-
-# Official ggml-org builds. whisper.cpp publishes no Windows Vulkan build: the CPU + OpenBLAS one runs everywhere.
 WHISPER_URL = "https://github.com/ggml-org/whisper.cpp/releases/download/b5130/whisper-blas-bin-x64.zip"
 WHISPER_SHA = "55c06d09e8b9b6cfb2b0b47ddedc71803054f0e48be1f41848b3141c06c703a9"
 LLAMA_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b11284/llama-b11284-bin-win-vulkan-x64.zip"
 LLAMA_SHA = "69c70371c2c9fe3e80859cdbb48596aed3e4265627e470a90d5a9f66dd6779d5"
 
 
-def _install_whisper() -> None:
-    z = _verified_zip(WHISPER_URL, WHISPER_SHA, "whisper")
-    bus.publish("component", {"id": "whisper", "state": "extracting"})
-    _extract_members(z, paths().components / "whisper", lambda rel: (
-        rel in ("whisper-cli.exe", "whisper-vad-speech-segments.exe")
-        or (rel.endswith(".dll") and not rel.startswith(("parakeet", "llama", "SDL2")))))
-    z.unlink(missing_ok=True)
-
-
-def _install_llama() -> None:
-    z = _verified_zip(LLAMA_URL, LLAMA_SHA, "llama")
-    bus.publish("component", {"id": "llama", "state": "extracting"})
-    _extract_members(z, paths().components / "llama",
-                     lambda rel: rel == "llama-server.exe" or rel.endswith(".dll") or rel.upper().startswith("LICENSE"))
-    z.unlink(missing_ok=True)
-
-
 def _install_mpv() -> None:
     raise MediaLabError("component_install_failed", "Le lecteur vidéo est fourni avec se7en IPTV Player.",
                         "Réinstalle se7en IPTV Player depuis Seventh OS.")
-
-
-def _install_ytdlp() -> None:
-    target = paths().components / "ytdlp" / "yt-dlp.zip"
-    tmp = target.with_name("yt-dlp.download")
-    digest = _download(YTDLP_URL, tmp, "ytdlp")
-    with _client() as c:
-        expected = _checksum_from(c.get(YTDLP_SUMS).text, "yt-dlp")
-    if expected and expected != digest:
-        tmp.unlink(missing_ok=True)
-        raise MediaLabError("checksum_mismatch", "yt-dlp download is corrupted (checksum mismatch).",
-                            "Retry the update.", True)
-    if not zipfile.is_zipfile(tmp):
-        tmp.unlink(missing_ok=True)
-        raise MediaLabError("bad_archive", "Downloaded yt-dlp engine is not valid.")
-    os.replace(tmp, target)
-    bus.publish("component", {"id": "ytdlp", "state": "restart_required"})
 
 
 DENO_URL = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
@@ -547,64 +394,3 @@ def _pinned(url: str) -> str:
     except httpx.HTTPError:
         pass
     return url
-
-
-def _install_deno() -> None:
-    zip_path = paths().temp / "deno.zip"
-    url = _pinned(DENO_URL)
-    digest = _download(url, zip_path, "deno")
-    try:
-        with _client() as c:
-            r = c.get(url + ".sha256sum")
-            expected = _sha256_in(r.text) if r.status_code == 200 else None
-    except httpx.HTTPError:
-        expected = None
-    if expected and expected != digest:
-        raise MediaLabError("checksum_mismatch", "Deno download is corrupted (checksum mismatch).", "Retry.", True)
-    _extract(zip_path, paths().components / "deno")
-    zip_path.unlink(missing_ok=True)
-
-
-def js_runtime() -> tuple[str, str] | None:
-    """JavaScript runtime for yt-dlp's YouTube challenge solver: Deno preferred, Node accepted."""
-    deno = find_binary("deno")
-    if deno:
-        return "deno", deno
-    for name in ("node", "bun"):
-        p = shutil.which(name)
-        if p:
-            return name, p
-    return None
-
-
-def _install_aria2() -> None:
-    zip_path = paths().temp / "aria2.zip"
-    _download(ARIA2_URL, zip_path, "aria2")
-    _extract(zip_path, paths().components / "aria2")
-    zip_path.unlink(missing_ok=True)
-
-
-def activate_engine_override() -> None:
-    """Put a downloaded yt-dlp zipapp in front of the bundled one.
-
-    Must run before anything imports ``yt_dlp``.
-    """
-    engine = paths().components / "ytdlp" / "yt-dlp.zip"
-    if not engine.exists() or "yt_dlp" in sys.modules:
-        return
-    if not zipfile.is_zipfile(engine):
-        engine.unlink(missing_ok=True)
-        return
-    # After an app update the bundled engine may be newer than the one downloaded earlier:
-    # the older download must not hide it.
-    mine, bundled = _zip_ytdlp_version(engine), _bundled_ytdlp_version()
-    if bundled and not _newer(mine, bundled):
-        log.info("Bundled yt-dlp %s is as new as the downloaded %s: using the bundled one", bundled, mine)
-        try:
-            engine.unlink()
-            from . import component_updates
-            component_updates.forget_install("ytdlp")
-        except OSError:
-            pass
-        return
-    sys.path.insert(0, str(engine))

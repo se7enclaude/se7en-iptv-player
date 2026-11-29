@@ -16,7 +16,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import APP_NAME, components
+from . import APP_NAME
 from .config import paths
 
 
@@ -113,9 +113,6 @@ def _main(argv: list[str] | None = None) -> int:
         from .config import app_root
         unblocked = preflight.unblock_app_files(app_root())
 
-    # A downloaded yt-dlp engine update must be activated before yt_dlp is imported anywhere.
-    components.activate_engine_override()
-
     from .logging_setup import get_logger, setup_logging
     from .security import clear_session_file, generate_token, write_session_file
     from .settings import SettingsStore
@@ -178,11 +175,6 @@ def _main(argv: list[str] | None = None) -> int:
     from .events import bus
 
     url = f"http://127.0.0.1:{port}/?token={token}"
-    if files:
-        from urllib.parse import quote
-        from .media.ffmpeg import file_kind
-        page = "player" if all(file_kind(f) in ("video", "audio", "image") for f in files) else "convert"
-        url += f"#/{page}?" + "&".join(f"open={quote(f)}" for f in files)
     use_window = not os.environ.get("SE7EN_BROWSER")
     if use_window and sys.platform == "win32":
         from . import preflight
@@ -260,7 +252,7 @@ def _run_window(url: str, debug: bool, services, log, system, bus) -> None:
         pass
     window = webview.create_window(
         APP_NAME, url=url, width=width, height=height,
-        min_size=(1080, 700), background_color="#050505", text_select=False, zoomable=False,
+        min_size=(1080, 700), background_color="#141414", text_select=False, zoomable=False,
     )
     system.window = window
 

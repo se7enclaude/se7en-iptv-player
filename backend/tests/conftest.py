@@ -45,30 +45,13 @@ def ffmpeg_bin():
     return FFMPEG
 
 
-def _asset_dir() -> Path | None:
-    """ONNX models for the AI tests: $SE7EN_TEST_ASSETS, the build cache, or the packaged app."""
-    root = Path(__file__).resolve().parents[2]
-    for c in (os.environ.get("SE7EN_TEST_ASSETS", ""), root / "build" / "assets", root / "dist" / "se7en" / "bin" / "ai"):
-        if c and Path(c).is_dir() and any(Path(c).glob("*.onnx")):
-            return Path(c)
-    return None
-
-
-@pytest.fixture(scope="session")
-def ai_models():
-    """Link the ONNX models into the test data dir (skips when they are not available locally)."""
-    src = _asset_dir()
-    if not src:
-        pytest.skip("AI models not available")
-    from medialab.config import paths
-    dst = paths().models / "onnx"
-    dst.mkdir(parents=True, exist_ok=True)
-    for f in [*src.glob("*.onnx"), *src.glob("*.rnnn")]:
-        t = dst / f.name
-        if not t.exists():
-            try:
-                os.link(f, t)
-            except OSError:
-                import shutil
-                shutil.copy2(f, t)
-    return dst
+@pytest.fixture(scope="session", autouse=True)
+def _clean_vault():
+    """Les tests rangent leurs faux identifiants dans le Gestionnaire d'identifiants, sous un nom propre à leur dossier
+    de données : on les retire à la fin (ceux de l'appli installée ne sont jamais touchés)."""
+    yield
+    from medialab import security
+    from medialab.stream.store import vault_prefix
+    assert vault_prefix() != "se7en IPTV Player:"
+    for name in security.vault_list(vault_prefix()):
+        security.vault_delete(name)

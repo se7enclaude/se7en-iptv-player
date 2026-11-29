@@ -1,6 +1,4 @@
-# PyInstaller spec — builds dist/se7en-iptv-player/ (one folder, two executables):
-#   se7en.exe       desktop app (windowed)
-#   se7en-cli.exe   console client for integrations
+# PyInstaller spec — builds dist/se7en-iptv-player/ (one folder, the desktop app).
 # Run from the repo root:  backend\.venv\Scripts\pyinstaller packaging\medialab.spec --noconfirm
 import os
 from pathlib import Path
@@ -15,41 +13,28 @@ assert (DIST_UI / "index.html").exists(), "Build the UI first: cd frontend && np
 hidden = (
     collect_submodules("uvicorn")
     + collect_submodules("medialab")
-    + collect_submodules("gallery_dl.extractor")
-    + collect_submodules("gallery_dl.downloader")
-    + collect_submodules("gallery_dl.postprocessor")
-    + collect_submodules("anthropic")
-    + collect_submodules("curl_cffi")
     + collect_submodules("websockets")
-    + ["webview.platforms.edgechromium", "webview.platforms.winforms", "clr", "pynvml", "multipart",
-       "onnxruntime", "pillow_heif", "mpv", "cryptography", "tzdata"]
+    + ["webview.platforms.edgechromium", "webview.platforms.winforms", "clr", "multipart", "mpv", "cryptography", "tzdata"]
 )
 datas = [(str(DIST_UI), "frontend/dist")]
 datas += collect_data_files("webview")
-datas += collect_data_files("yt_dlp_ejs")
 datas += collect_data_files("certifi")
 datas += collect_data_files("tzdata")  # fuseaux horaires (replay à l'heure du serveur), absents de Windows
-# version of the bundled yt-dlp, read at launch to know whether a downloaded engine is newer
-datas += copy_metadata("yt-dlp")
 datas += [(str(BACKEND / "medialab" / "stream" / "fonts"), "medialab/stream/fonts")]  # polices du bandeau du lecteur
 datas += [(str(BACKEND / "medialab" / "stream" / "remote.html"), "medialab/stream")]  # page de la télécommande (téléphone)
-binaries = collect_dynamic_libs("pillow_heif") + collect_dynamic_libs("curl_cffi")
+binaries = []
 
 common = dict(pathex=[str(BACKEND)], hiddenimports=hidden, datas=datas, binaries=binaries,
-              excludes=["tkinter.test", "torch", "matplotlib", "spandrel", "gfpgan"])
+              excludes=["tkinter.test", "torch", "matplotlib", "yt_dlp", "gallery_dl", "onnxruntime", "anthropic", "curl_cffi"])
 
 a_app = Analysis([str(ROOT / "packaging" / "launcher.py")], **common)
-a_cli = Analysis([str(ROOT / "packaging" / "cli_launcher.py")], pathex=[str(BACKEND)], hiddenimports=["medialab.cli"])
 
 pyz_app = PYZ(a_app.pure)
-pyz_cli = PYZ(a_cli.pure)
 
 icon = str(ROOT / "packaging" / "icon.ico")
 exe_app = EXE(pyz_app, a_app.scripts, [], exclude_binaries=True, name="se7en-iptv-player",
               console=bool(os.environ.get("MEDIALAB_CONSOLE")), icon=icon,
               version=None, upx=False)
-exe_cli = EXE(pyz_cli, a_cli.scripts, [], exclude_binaries=True, name="se7en-iptv-player-cli", console=True, icon=icon,
-              upx=False)
 
-coll = COLLECT(exe_app, a_app.binaries, a_app.datas, exe_cli, a_cli.binaries, a_cli.datas,
+coll = COLLECT(exe_app, a_app.binaries, a_app.datas,
                name="se7en-iptv-player", upx=False)

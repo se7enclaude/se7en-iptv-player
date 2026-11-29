@@ -32,16 +32,10 @@ GITHUB_LATEST = "https://api.github.com/repos/{repo}/releases/latest"
 
 # Components whose version is pinned (and SHA-256 checked) by se7en: they move with se7en updates.
 PINNED = {
-    "realesrgan": "20220424",
-    "realcugan": "20220728",
-    "rife": "20221029",
-    "whisper": "b5130",
-    "llama": "b11284",
-    "aria2": "1.37.0",
     "mpv": "shinchiro 20261021",  # libmpv, fourni avec l'appli
 }
 # Components that follow their project's newest release.
-TRACKED = ("ytdlp", "ffmpeg", "deno")
+TRACKED = ("ffmpeg",)
 
 _lock = threading.RLock()
 _stop = threading.Event()

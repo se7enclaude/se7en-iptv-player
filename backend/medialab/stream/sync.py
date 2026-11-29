@@ -138,7 +138,7 @@ def _year(s: dict) -> int | None:
 
 
 def _sync_m3u(store: Store, account: dict, progress: Progress, cancel=None) -> dict:
-    src = account.get("m3u_url") or ""
+    src = store.account(account["id"], with_secret=True).get("m3u_url") or ""
     progress(0.05, "Téléchargement de la liste")
     entries = list(m3u.parse(_read_m3u(src, account.get("user_agent") or "", cancel)))
     _check(cancel)

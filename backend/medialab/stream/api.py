@@ -1311,7 +1311,8 @@ def register(app: FastAPI, S) -> None:
     async def backup_import(body: BackupBody):
         def run():
             data = decrypt_backup(Path(body.path).read_bytes(), body.password)
-            existing = {(a["server"], a["username"], a["m3u_url"]) for a in store.accounts()}
+            existing = {(a["server"], a["username"], a["m3u_url"])
+                        for a in (store.account(x["id"], with_secret=True) for x in store.accounts())}
             added = 0
             for a in data.get("accounts", []):
                 if (a.get("server"), a.get("username"), a.get("m3u_url")) in existing:

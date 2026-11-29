@@ -22,7 +22,6 @@ from ..errors import Canceled, MediaLabError, classify
 from ..events import bus
 from ..logging_setup import get_logger
 from ..settings import SettingsStore
-from .. import thumbs
 
 log = get_logger("app")
 
@@ -324,25 +323,6 @@ class JobManager:
     def _complete(self, job_id: str, result: dict) -> None:
         job = self.db.get_job(job_id)
         thumb = job.get("thumbnail")
-        if result.get("thumbnail_url"):
-            thumb = thumbs.cache_remote(result["thumbnail_url"]) or thumb
-        if not thumb and result.get("file_path"):
-            thumb = thumbs.cache_local(result.get("output_path") or result["file_path"])
-        s = self.settings.get()
-        if s.privacy.keep_history:
-            fp = result.get("output_path") or result.get("file_path")
-            self.db.add_history({
-                "kind": job["kind"], "title": result.get("title") or job.get("title"),
-                "platform": result.get("platform") or job.get("platform"), "source": job["source"],
-                "thumbnail": thumb, "file_path": fp,
-                "folder": str(Path(fp).parent) if fp and Path(fp).is_file() else fp,
-                "resolution": result.get("resolution"), "format": result.get("format"),
-                "size": result.get("size"), "duration": result.get("duration"),
-                "options": {k: v for k, v in (job.get("options") or {}).items() if not k.startswith("_")},
-                "meta": result.get("meta"),
-            })
-            bus.publish("history_changed", None)
-        # Mark completed only once the history entry exists (UI and API stay consistent).
         progress = {"stage": "completed", "percent": 100.0}
         self.db.update_job(job_id, status="completed", result=result, progress=progress,
                            finished_at=time.time(), thumbnail=thumb, error=None,
@@ -402,20 +382,6 @@ class JobManager:
                                "title": job.get("title"), "error": err.to_dict()})
 
     def _fallback_for(self, job: dict, code: str, attempt: int) -> dict | None:
-        if job["kind"] == "download":
-            from ..downloader.registry import registry
-            try:
-                provider = registry.get((job.get("options") or {}).get("provider") or "ytdlp")
-            except MediaLabError:
-                return None
-            return provider.fallback_strategies(code, attempt)
-        if job["kind"] == "upscale":
-            if code in ("gpu_out_of_memory", "upscaler_crashed"):
-                return {"reduce_tile": attempt + 1, "label": "Retrying with smaller tiles (less VRAM)"}
-            if code == "encoder_failed":
-                return {"cpu_encoder": True, "label": "Retrying with the CPU encoder"}
-            if code in ("ffmpeg_failed", "unknown"):
-                return {"label": "Resuming from the last checkpoint"} if attempt == 0 else None
         return None
 
     def _cleanup_temp(self, job_id: str) -> None:

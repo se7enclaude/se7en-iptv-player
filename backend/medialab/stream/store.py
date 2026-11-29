@@ -120,6 +120,33 @@ def check_pin(pin: str, stored: str | None) -> bool:
     return hash_pin(pin, bytes.fromhex(salt)) == stored
 
 
+VAULT = b"vault"  # colonne ``secret`` : les secrets sont dans le Gestionnaire d'identifiants de Windows
+MASK = "/…"
+
+
+def vault_prefix() -> str:
+    """Nom des secrets dans le Gestionnaire d'identifiants. Un dossier de données à part (tests, mode portable sur
+    une clé) a ses propres secrets, pour ne jamais toucher à ceux de l'appli installée."""
+    import hashlib
+    import os
+    if os.environ.get("SE7ENIPTVPLAYER_DATA_DIR"):
+        return f"se7en IPTV Player ({hashlib.sha1(str(paths().data).encode()).hexdigest()[:8]}):"
+    return "se7en IPTV Player:"
+
+
+def is_remote(url: str) -> bool:
+    return url.lower().startswith(("http://", "https://"))
+
+
+def mask_url(url: str) -> str:
+    """Adresse d'une liste M3U sans son chemin ni ses paramètres (ils contiennent les identifiants)."""
+    if not is_remote(url):
+        return url  # fichier local : rien de secret
+    from urllib.parse import urlsplit
+    p = urlsplit(url)
+    return f"{p.scheme}://{p.hostname or ''}{MASK}"
+
+
 class Store:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or (paths().data / "stream.db")
@@ -135,6 +162,7 @@ class Store:
             if not c.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
                 c.execute("INSERT INTO profiles VALUES (?, ?, NULL, 0, ?, ?)", ("main", "Moi", "#F1B9B2", time.time()))
             c.commit()
+        self.migrate_secrets()
 
     def conn(self) -> sqlite3.Connection:
         c = getattr(self._local, "c", None)
@@ -195,22 +223,65 @@ class Store:
             info["user_info"] = {k: v for k, v in info["user_info"].items() if k not in ("username", "password")}
         return json.dumps(info)
 
+    # Les secrets d'un abonnement (mot de passe Xtream, adresse M3U complète) sont dans le Gestionnaire d'identifiants
+    # de Windows. La base ne garde qu'un repère (``secret`` = VAULT) et une adresse M3U masquée, pour l'affichage.
+    def _vault_target(self, aid: str) -> str:
+        return f"{vault_prefix()}{aid}"
+
+    def _secrets(self, aid: str, legacy: bytes | None) -> dict:
+        if legacy and bytes(legacy) != VAULT:  # ancien format (chiffré DPAPI dans la base), pas encore migré
+            try:
+                return {"password": security.unprotect(bytes(legacy)).decode()}
+            except OSError:
+                return {}
+        raw = security.vault_read(self._vault_target(aid))
+        try:
+            return json.loads(raw.decode()) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            return {}
+
+    def _store_secrets(self, aid: str, name: str, username: str, secrets: dict) -> bytes | None:
+        """Range les secrets dans le Gestionnaire d'identifiants. Renvoie la valeur de la colonne ``secret``."""
+        secrets = {k: v for k, v in secrets.items() if v}
+        if not secrets:
+            security.vault_delete(self._vault_target(aid))
+            return None
+        try:
+            security.vault_write(self._vault_target(aid), json.dumps(secrets).encode(), username=username or name,
+                                 comment=f"se7en IPTV Player : {name}")
+        except OSError as e:
+            raise MediaLabError("vault_failed", "Windows a refusé d'enregistrer les identifiants.",
+                                "Ouvre le « Gestionnaire d'identifiants » de Windows pour vérifier qu'il fonctionne, "
+                                "puis réessaie.", detail=str(e)) from e
+        return VAULT
+
     def add_account(self, kind: str, name: str, *, server: str = "", username: str = "", password: str = "",
                     m3u_url: str = "", epg_url: str = "", output: str = "ts", user_agent: str = "",
                     info: dict | None = None) -> dict:
         aid = uuid.uuid4().hex[:10]
         pos = (self.one("SELECT MAX(position) AS p FROM accounts") or {}).get("p") or 0
+        remote = m3u_url if is_remote(m3u_url) else ""
+        secret = self._store_secrets(aid, name, username, {"password": password, "m3u_url": remote})
         self.run("INSERT INTO accounts (id, kind, name, server, username, secret, m3u_url, epg_url, output, user_agent, info,"
                  " position, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                 (aid, kind, name, server, username, security.protect(password.encode()) if password else None,
-                  m3u_url, epg_url, output, user_agent, self._clean_info(info), pos + 1, time.time()))
+                 (aid, kind, name, server, username, secret, mask_url(m3u_url), epg_url, output, user_agent,
+                  self._clean_info(info), pos + 1, time.time()))
         return self.account(aid)
 
     def update_account(self, aid: str, **values: Any) -> dict:
-        if "password" in values:
-            pw = values.pop("password")
+        pw, url = values.pop("password", None), values.pop("m3u_url", None)
+        if url is not None and MASK in url:  # l'adresse masquée renvoyée telle quelle par le formulaire : inchangée
+            url = None
+        if pw is not None or url is not None:
+            r = self.one("SELECT name, username, secret FROM accounts WHERE id=?", (aid,)) or {}
+            secrets = self._secrets(aid, r.get("secret"))
             if pw is not None:
-                values["secret"] = security.protect(pw.encode()) if pw else None
+                secrets["password"] = pw
+            if url is not None:
+                secrets["m3u_url"] = url if is_remote(url) else ""
+                values["m3u_url"] = mask_url(url)
+            values["secret"] = self._store_secrets(aid, values.get("name") or r.get("name") or "",
+                                                   values.get("username") or r.get("username") or "", secrets)
         if "info" in values and not isinstance(values["info"], str):
             values["info"] = self._clean_info(values["info"])
         if "counts" in values and not isinstance(values["counts"], str):
@@ -235,10 +306,38 @@ class Store:
         secret = r.pop("secret", None)
         r["info"] = json.loads(r.get("info") or "{}")
         r["counts"] = json.loads(r.get("counts") or "{}")
-        r["has_password"] = bool(secret)
+        r["has_password"] = bool(secret) and r.get("kind") != "m3u"
         if with_secret:
-            r["password"] = security.unprotect(secret).decode() if secret else ""
+            secrets = self._secrets(r["id"], secret) if secret else {}
+            r["password"] = secrets.get("password") or ""
+            if secrets.get("m3u_url"):
+                r["m3u_url"] = secrets["m3u_url"]
         return r
+
+    def migrate_secrets(self) -> int:
+        """Anciennes versions : mot de passe chiffré (DPAPI) et adresse M3U en clair dans la base. On les déplace
+        dans le Gestionnaire d'identifiants. Sans effet une fois fait ; un échec laisse le compte tel quel."""
+        moved = 0
+        for r in self.q("SELECT id, name, username, secret, m3u_url FROM accounts"):
+            legacy = r["secret"] is not None and bytes(r["secret"]) != VAULT
+            plain_url = is_remote(r["m3u_url"] or "") and MASK not in r["m3u_url"]
+            if not legacy and not plain_url:
+                continue
+            try:
+                secrets = self._secrets(r["id"], r["secret"])
+                if legacy and not secrets:
+                    continue  # illisible (base copiée d'un autre PC) : on ne détruit rien
+                if plain_url:
+                    secrets["m3u_url"] = r["m3u_url"]
+                marker = self._store_secrets(r["id"], r["name"], r["username"] or "", secrets)
+                self.run("UPDATE accounts SET secret=?, m3u_url=? WHERE id=?", (marker, mask_url(r["m3u_url"] or ""), r["id"]))
+                moved += 1
+            except (OSError, MediaLabError):
+                continue
+        if moved:
+            with self.write_lock:
+                self.conn().execute("VACUUM")  # les anciennes valeurs ne restent pas dans les pages libres du fichier
+        return moved
 
     def delete_account(self, aid: str) -> None:
         with self.write_lock:
@@ -249,6 +348,7 @@ class Store:
                 c.execute(f"DELETE FROM {t} WHERE account=?", (aid,))
             c.execute("DELETE FROM accounts WHERE id=?", (aid,))
             c.commit()
+        security.vault_delete(self._vault_target(aid))
 
     # ---------------------------------------------------------------- profils
     def profiles(self) -> list[dict]:
