@@ -1,8 +1,8 @@
-## se7en IPTV Player 2.2.0
+## se7en IPTV Player 2.2.1
 
-- **Filtre dans la recherche** : choisis **Tout**, **Chaînes**, **Films** ou **Séries** en haut des résultats. Avec un filtre, la recherche ne porte que sur ce type et affiche jusqu'à 90 résultats.
-- **Le filtre est gardé** d'une recherche à l'autre.
-- Les programmes du guide TV s'affichent avec « Tout » et « Chaînes ».
+- **Fiches instantanées** : l'affiche et le fond s'affichent dès l'ouverture d'une fiche, puis la version nette les remplace en fondu.
+- **Épisodes plus rapides** : la liste des épisodes arrive dès que ton fournisseur répond, sans attendre la note, la distribution et les autres compléments.
+- **Épisode suivant et film à la une** chargés plus vite.
 
 Tes listes, tes favoris et tes réglages sont gardés.
 
