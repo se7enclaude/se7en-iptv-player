@@ -32,7 +32,8 @@ DEFAULTS = {"output": "ts", "hwdec": "auto-safe", "buffer_s": 10, "buffer_mb": 1
             "sub_lang": "fr,fre,fra", "record_folder": "", "margin_before": 1, "margin_after": 3, "refresh_hours": 12,
             "refresh_on_start": True, "hide_adult": True, "parental_pin": None, "volume": 100, "user_agent": "",
             "language": "fr", "group_quality": True, "quality_pref": "best", "instant_zap": True,
-            "remote": False, "auto_next": True, "smooth": True, "hdr": True, "sub_scale": 1.0, "auto_sync": True, "interpolation": False}
+            "remote": False, "auto_next": True, "smooth": True, "hdr": True, "sub_scale": 1.0, "auto_sync": True, "interpolation": False,
+            "sub_style": "clean", "quality": "high"}
 
 
 class Session:
@@ -1335,7 +1336,7 @@ def register(app: FastAPI, S) -> None:
                         player.apply_video_settings(sess.settings())
                         player.flash("Interpolation d'images activée", 3)
                 threading.Thread(target=install_then_apply, name="interp-install", daemon=True).start()
-        if {"smooth", "hdr", "sub_scale", "interpolation", "hwdec"} & set(body):
+        if {"smooth", "hdr", "sub_scale", "sub_style", "quality", "interpolation", "hwdec"} & set(body):
             await run_in_threadpool(player.apply_video_settings, sess.settings())
         return {**sess.settings(), "parental_pin": bool(sess.settings().get("parental_pin"))}
 

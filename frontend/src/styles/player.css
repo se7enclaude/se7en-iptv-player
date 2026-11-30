@@ -487,3 +487,56 @@ html.watching .shell {
   height: 100%;
   background: var(--accent);
 }
+
+/* apparence des sous-titres, dans le menu des pistes */
+.pl-look {
+  min-width: 300px;
+  padding-left: 22px;
+  padding-right: 22px;
+  gap: 12px;
+}
+.pl-look h3 {
+  padding: 0;
+}
+.pl-look .pl-look-sub {
+  margin-top: 6px;
+  font-size: 1rem;
+}
+.pl-look-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pl-look-group button,
+.pl-look-sync button {
+  width: auto;
+  padding: 7px 12px;
+  border-radius: var(--r-s);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.pl-look-group button:hover,
+.pl-look-sync button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.pl-look-group button[aria-pressed="true"] {
+  background: #fff;
+  color: #141414;
+}
+.pl-look-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-look-sync span {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 600;
+}
+.pl-look-sync .pl-look-reset {
+  background: none;
+  text-decoration: underline;
+}

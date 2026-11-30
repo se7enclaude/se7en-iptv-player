@@ -837,6 +837,41 @@ HDR_PEAK_SMOOTHING = {"hdr_peak_decay_rate": "80", "hdr_scene_threshold_low": "8
                       "hdr_peak_percentile": "99.995"}
 
 
+# Sous-titres texte (SRT, WebVTT, ceux des MP4) : lettres blanches nettes, ombre douce, pas de gros contour, posés
+# bas sur l'image, comme sur les plateformes de streaming. Les sous-titres ASS des animés gardent leur mise en page
+# (panneaux, positions) ; seule leur taille suit le réglage.
+SUB_STYLES = {
+    # ombre portée douce et liseré fin : lisible sur tout, sans l'effet « autocollant » du gros contour noir
+    "clean": {"sub_border_style": "outline-and-shadow", "sub_border_size": "1.2", "sub_border_color": "#E6000000",
+              "sub_shadow_offset": "1.6", "sub_shadow_color": "#99000000", "sub_blur": "0.4"},
+    # contour noir épais (l'ancien rendu)
+    "outline": {"sub_border_style": "outline-and-shadow", "sub_border_size": "3", "sub_border_color": "#FF000000",
+                "sub_shadow_offset": "0", "sub_shadow_color": "#00000000", "sub_blur": "0"},
+    # bandeau noir semi-transparent derrière le texte
+    "box": {"sub_border_style": "background-box", "sub_border_size": "0", "sub_back_color": "#B3000000",
+            "sub_shadow_offset": "0", "sub_shadow_color": "#00000000", "sub_blur": "0"},
+}
+
+
+def subtitle_options(s: dict) -> dict:
+    o = {"sub_font": "Segoe UI Semibold", "sub_bold": "no", "sub_font_size": "50", "sub_color": "#FFFFFFFF",
+         "sub_margin_y": "44", "sub_spacing": "0.2", "sub_ass_override": "scale", "sub_ass_force_margins": "no",
+         "sub_scale": str(float(s.get("sub_scale") or 1)), "sub_gray": "no"}
+    o.update(SUB_STYLES.get(str(s.get("sub_style") or "clean"), SUB_STYLES["clean"]))
+    return o
+
+
+def quality_options(s: dict) -> dict:
+    """Mise à l'échelle soignée (un flux 720p / 1080p sur un écran 1440p ou 4K reste net) et anti-bandes : les dégradés
+    du ciel ou des fonds sombres, abîmés par la compression des fournisseurs IPTV, redeviennent lisses."""
+    if s.get("quality", "high") != "high":
+        return {"scale": "bilinear", "cscale": "bilinear", "dscale": "bilinear", "deband": "no", "sigmoid_upscaling": "no",
+                "correct_downscaling": "no", "linear_downscaling": "no"}
+    return {"scale": "spline36", "cscale": "spline36", "dscale": "mitchell", "deband": "yes", "deband_iterations": "2",
+            "deband_threshold": "40", "deband_grain": "16", "sigmoid_upscaling": "yes", "correct_downscaling": "yes",
+            "linear_downscaling": "yes", "dither_depth": "auto"}
+
+
 def video_options(s: dict) -> dict:
     """Image fluide et rendu HDR (réglages de l'appli → options de mpv)."""
     if s.get("smooth", True):
@@ -860,6 +895,7 @@ def video_options(s: dict) -> dict:
     o["vf"] = vf
     hw = s.get("hwdec", "auto-safe")
     o["hwdec"] = ("auto-copy" if hw != "no" else "no") if vf else hw
+    o.update(quality_options(s))
     return o
 
 
@@ -931,15 +967,19 @@ class Player:
                     idle="yes", force_window="yes", osc="no", osd_level="0", input_default_bindings="no",
                     input_vo_keyboard="yes", cursor_autohide="1500", cache="yes",
                     demuxer_max_bytes=f"{int(s.get('buffer_mb', 150))}MiB",
+                    # ce qui vient d'être vu reste en mémoire : reculer de 10 s (ou de quelques minutes) repart à
+                    # l'instant, sans redemander le film au fournisseur
+                    demuxer_max_back_bytes=f"{max(50, int(s.get('buffer_mb', 150)) // 2)}MiB", demuxer_seekable_cache="yes",
                     demuxer_readahead_secs=str(int(s.get('buffer_s', 10))), network_timeout="15",
                     stream_lavf_o="reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,reconnect_on_network_error=1",
                     sub_auto="fuzzy", screenshot_directory=str(Path.home() / "Pictures" / "se7en IPTV Player"),
                     screenshot_format="png", volume=str(int(s.get("volume", 100))), volume_max="150",
                     mute="yes" if muted else "no",
-                    deinterlace="auto", sub_scale=str(float(s.get("sub_scale") or 1)),
+                    deinterlace="auto",
                     alang=s.get("audio_lang", "fr,fre,fra,en,eng"), slang=s.get("sub_lang", "fr,fre,fra"),
                     subs_with_matching_audio="forced")
         opts.update(video_options(s))
+        opts.update(subtitle_options(s))
         # volume du son 10 fois par seconde (générique d'ouverture, recalage des sous-titres) ; le son n'est pas modifié
         opts["af"] = AUDIO_PROBE
         if fonts.is_dir():
@@ -1155,6 +1195,9 @@ class Player:
             opts = {}
             if start > 0:
                 opts["start"] = str(int(start))
+            if item.get("kind") == "live":
+                # une chaîne : les pistes sont annoncées dès les premiers paquets, inutile d'attendre davantage
+                opts["demuxer-lavf-analyzeduration"] = "1"
             s = self.settings()
             if (langs or {}).get("aid"):
                 opts["alang"] = f"{langs['aid']},{s.get('audio_lang', 'fr,fre,fra,en,eng')}"
@@ -1398,7 +1441,7 @@ class Player:
         for m in (self.mpv, (self._spare or {}).get("mpv")):
             if m is None:
                 continue
-            for k, v in {**video_options(s), "sub_scale": str(float(s.get("sub_scale") or 1))}.items():
+            for k, v in {**video_options(s), **subtitle_options(s)}.items():
                 try:
                     m[k.replace("_", "-")] = v
                 except Exception as e:  # noqa: BLE001

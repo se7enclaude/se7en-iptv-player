@@ -68,6 +68,8 @@ export interface StreamSettings {
   smooth?: boolean;
   hdr?: boolean;
   sub_scale?: number;
+  sub_style?: "clean" | "outline" | "box";
+  quality?: "high" | "standard";
   auto_sync?: boolean;
   interpolation?: boolean;
   output: string;

@@ -98,6 +98,51 @@ function Volume({ st }: { st: PlayerState }) {
 }
 
 /* ------------------------------------------------------------------ menus */
+const SIZES = [{ v: 0.8, label: "Petit" }, { v: 1, label: "Moyen" }, { v: 1.25, label: "Grand" }, { v: 1.55, label: "Très grand" }];
+const STYLES: { v: "clean" | "outline" | "box"; label: string }[] = [
+  { v: "clean", label: "Ombré" }, { v: "outline", label: "Contour" }, { v: "box", label: "Fond noir" },
+];
+
+/** How subtitles look (saved for every film) and their timing for this one. */
+function SubLook({ delay }: { delay: number }) {
+  const [s, setS] = useState<{ sub_scale?: number; sub_style?: string } | null>(null);
+  useEffect(() => {
+    stream.settings().then(setS).catch(() => undefined);
+  }, []);
+  const save = (p: { sub_scale?: number; sub_style?: "clean" | "outline" | "box" }) => {
+    setS((cur) => ({ ...cur, ...p }));
+    stream.saveSettings(p).catch(() => undefined);
+  };
+  const scale = s?.sub_scale ?? 1;
+  const style = s?.sub_style ?? "clean";
+  const shift = (d: number) => {
+    const to = d === 0 ? 0 : Math.round((delay + d) * 10) / 10;
+    usePlayer.getState().act("sub-delay", to, { sub_delay: to });
+  };
+  return (
+    <div className="pl-menu-col pl-look">
+      <h3>Apparence</h3>
+      <div className="pl-look-group" role="group" aria-label="Taille des sous-titres">
+        {SIZES.map((o) => (
+          <button key={o.v} aria-pressed={Math.abs(scale - o.v) < 0.05} onClick={() => save({ sub_scale: o.v })}>{o.label}</button>
+        ))}
+      </div>
+      <div className="pl-look-group" role="group" aria-label="Style des sous-titres">
+        {STYLES.map((o) => (
+          <button key={o.v} aria-pressed={style === o.v} onClick={() => save({ sub_style: o.v })}>{o.label}</button>
+        ))}
+      </div>
+      <h3 className="pl-look-sub">Synchronisation</h3>
+      <div className="pl-look-sync">
+        <button onClick={() => shift(-0.5)} aria-label="Sous-titres plus tôt">− 0,5 s</button>
+        <span className="num">{delay === 0 ? "Calés" : `${delay > 0 ? "+" : ""}${String(delay).replace(".", ",")} s`}</span>
+        <button onClick={() => shift(0.5)} aria-label="Sous-titres plus tard">+ 0,5 s</button>
+        {delay !== 0 && <button className="pl-look-reset" onClick={() => shift(0)}>Remettre</button>}
+      </div>
+    </div>
+  );
+}
+
 function TrackList({ title, tracks, prop, off }: { title: string; tracks: Track[]; prop: "aid" | "sid"; off?: boolean }) {
   const all = usePlayer((s) => s.state?.tracks ?? []);
   const kind = prop === "aid" ? "audio" : "sub";
@@ -337,6 +382,7 @@ export function Player() {
             <div className="pl-menu pl-menu-tracks">
               <TrackList title="Audio" tracks={audio} prop="aid" />
               <TrackList title="Sous-titres" tracks={subs} prop="sid" off />
+              <SubLook delay={st?.sub_delay ?? 0} />
             </div>
           )}
           {menu === "speed" && (

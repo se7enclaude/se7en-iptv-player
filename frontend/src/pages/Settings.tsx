@@ -330,6 +330,16 @@ export function Settings() {
             <Row label="Sous-titres" hint="Le choix fait dans le lecteur est retenu pour la suite.">
               <Choice label="Sous-titres" value={s.sub_lang} onChange={(v) => save({ sub_lang: v })} options={SUBS} />
             </Row>
+            <Row label="Qualité d'image" hint="Haute : image plus nette sur un grand écran et dégradés lissés. Standard : pour un PC peu puissant.">
+              <Choice label="Qualité d'image" value={s.quality ?? "high"} onChange={(v) => save({ quality: v })}
+                options={[{ value: "high", label: "Haute" }, { value: "standard", label: "Standard" }]} />
+            </Row>
+            <Row label="Sous-titres : taille et style" hint="Se règle aussi pendant la lecture, dans le menu des pistes.">
+              <Choice label="Taille des sous-titres" value={s.sub_scale ?? 1} onChange={(v) => save({ sub_scale: v })}
+                options={[{ value: 0.8, label: "Petit" }, { value: 1, label: "Moyen" }, { value: 1.25, label: "Grand" }, { value: 1.55, label: "Très grand" }]} />
+              <Choice label="Style des sous-titres" value={s.sub_style ?? "clean"} onChange={(v) => save({ sub_style: v })}
+                options={[{ value: "clean", label: "Ombré" }, { value: "outline", label: "Contour" }, { value: "box", label: "Fond noir" }]} />
+            </Row>
             <Row label="HDR" hint="Garde la plage dynamique des films HDR sur un écran compatible ; luminosité lissée sinon.">
               <Toggle label="HDR" on={s.hdr !== false} onChange={(v) => save({ hdr: v })} />
             </Row>
