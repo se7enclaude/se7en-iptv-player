@@ -35,8 +35,12 @@ if _u32:
     _u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     _u32.GetDpiForWindow.argtypes = [wintypes.HWND]
 
-GWL_STYLE = -16
+GWL_STYLE, GWL_EXSTYLE = -16, -20
 WS_CAPTION, WS_THICKFRAME = 0x00C00000, 0x00040000
+FRAME = WS_CAPTION | WS_THICKFRAME  # WS_CAPTION comprend WS_BORDER (le trait d'un pixel)
+WS_EX_EDGES = 0x00000001 | 0x00000200 | 0x00020000 | 0x00000100  # DLGMODALFRAME, CLIENTEDGE, STATICEDGE, WINDOWEDGE
+DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE = 34, 33
+DWM_COLOR_NONE, DWM_COLOR_DEFAULT = 0xFFFFFFFE, 0xFFFFFFFF
 SWP_NOZORDER, SWP_NOACTIVATE, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE = 0x0004, 0x0010, 0x0020, 0x0002, 0x0001
 HWND_TOPMOST, HWND_NOTOPMOST = wintypes.HWND(-1), wintypes.HWND(-2)
 
@@ -101,14 +105,34 @@ def _monitor(h) -> _MONITORINFO:
     return mi
 
 
+def _dwm(h, attr: int, value: int) -> None:
+    """Réglage du compositeur de Windows 11 (bordure colorée, coins arrondis) ; sans effet sur Windows 10."""
+    try:
+        v = ctypes.c_uint(value)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(h), attr, ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _bare(h, on: bool) -> None:
+    """Sans le moindre contour : ni le trait blanc que Windows 11 dessine autour des fenêtres, ni les coins arrondis
+    (en plein écran, ils laissent voir le bureau dans les angles)."""
+    if on:
+        _u32.SetWindowLongPtrW(h, GWL_EXSTYLE, _state["exstyle"] & ~WS_EX_EDGES)
+    else:
+        _u32.SetWindowLongPtrW(h, GWL_EXSTYLE, _state["exstyle"])
+    _dwm(h, DWMWA_BORDER_COLOR, DWM_COLOR_NONE if on else DWM_COLOR_DEFAULT)
+    _dwm(h, DWMWA_WINDOW_CORNER_PREFERENCE, 1 if on else 0)  # 1 : coins droits, 0 : réglage de Windows
+
+
 def _remember(h) -> None:
     r = wintypes.RECT()
     zoomed = bool(_u32.IsZoomed(h))
     if zoomed:  # agrandie : on la remettra agrandie, à partir de sa taille normale
         _u32.ShowWindow(h, 9)
     _u32.GetWindowRect(h, ctypes.byref(r))
-    _state.update(style=_u32.GetWindowLongPtrW(h, GWL_STYLE), rect=(r.left, r.top, r.right - r.left, r.bottom - r.top),
-                  zoomed=zoomed)
+    _state.update(style=_u32.GetWindowLongPtrW(h, GWL_STYLE), exstyle=_u32.GetWindowLongPtrW(h, GWL_EXSTYLE),
+                  rect=(r.left, r.top, r.right - r.left, r.bottom - r.top), zoomed=zoomed)
 
 
 def _min_size(w: int, h: int) -> None:
@@ -122,6 +146,7 @@ def _min_size(w: int, h: int) -> None:
 
 
 def _restore(h) -> None:
+    _bare(h, False)
     _u32.SetWindowLongPtrW(h, GWL_STYLE, _state["style"])
     x, y, w, hh = _state["rect"]
     _u32.SetWindowPos(h, HWND_NOTOPMOST, x, y, w, hh, SWP_FRAMECHANGED)
@@ -145,7 +170,8 @@ def set_mode(want: str, size: str = "m") -> str:
             if want == "fullscreen":
                 _remember(h)
                 m = _monitor(h).rcMonitor
-                _u32.SetWindowLongPtrW(h, GWL_STYLE, _state["style"] & ~(WS_CAPTION | WS_THICKFRAME))
+                _u32.SetWindowLongPtrW(h, GWL_STYLE, _state["style"] & ~FRAME)
+                _bare(h, True)
                 _u32.SetWindowPos(h, wintypes.HWND(0), m.left, m.top, m.right - m.left, m.bottom - m.top,
                                   SWP_FRAMECHANGED | SWP_NOZORDER)
                 _state["mode"] = "fullscreen"
@@ -159,7 +185,8 @@ def set_mode(want: str, size: str = "m") -> str:
                 w = int(PIP_SIZES.get(size, PIP_SIZES["m"]) * scale)
                 hh = int(w * 9 / 16)
                 margin = int(24 * scale)
-                _u32.SetWindowLongPtrW(h, GWL_STYLE, _state["style"] & ~(WS_CAPTION | WS_THICKFRAME))
+                _u32.SetWindowLongPtrW(h, GWL_STYLE, _state["style"] & ~FRAME)
+                _bare(h, True)
                 _u32.SetWindowPos(h, HWND_TOPMOST, work.right - w - margin, work.bottom - hh - margin, w, hh, SWP_FRAMECHANGED)
                 _state["mode"] = "pip"
         except Exception:  # noqa: BLE001
