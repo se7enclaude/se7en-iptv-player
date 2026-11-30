@@ -5,6 +5,7 @@ import { Episode, SeriesInfo, VodInfo, WorkVersion, pic, stream } from "../api/s
 import { Target, closeDetails, forgetDetails, openDetails, play, prefetchDetails, toggleFav, useDetails, useFav } from "../store/actions";
 import { toastError } from "../store/app";
 import { usePlayer } from "../store/player";
+import { Sharp } from "../ui/Card";
 import { Button } from "../ui/kit";
 
 type Info = (VodInfo | SeriesInfo) & { seasons?: SeriesInfo["seasons"] };
@@ -113,6 +114,8 @@ function Sheet({ t }: { t: Target }) {
     first.current = false;
     const l = prefetchDetails(t);
     l.quick?.then((r) => alive && !l.best?.complete && setInfo((cur) => (cur?.complete ? cur : (r as Info)))).catch(() => undefined);
+    // the provider's answer: episodes and plot, without waiting for TMDB / Wikidata / IMDb
+    l.provider?.then((r) => alive && setInfo((cur) => (cur?.complete ? cur : (r as Info)))).catch(() => undefined);
     l.full
       ?.then((r) => alive && (setInfo(r as Info), setComplete(true), setError(null)))
       .catch((e) => alive && (setComplete(true), setError(e?.message ?? String(e))));
@@ -164,8 +167,10 @@ function Sheet({ t }: { t: Target }) {
       <article className="dt" role="dialog" aria-modal="true" aria-label={name}>
         <button className="icon-btn dt-close" onClick={closeDetails} aria-label="Fermer"><X size={22} /></button>
         <header className={`dt-hero ${backdrop ? "" : "dt-hero-poster"}`}>
-          {(backdrop || poster) && <img className="dt-art" src={pic(backdrop || poster, backdrop ? Math.min(1280, window.innerWidth) : 256)} alt="" draggable={false} />}
-          {!backdrop && poster && <img className="dt-poster" src={pic(poster, 384)} alt="" draggable={false} />}
+          {/* the poster the card already shows, blurred, at once; the wide artwork fades in over it once loaded */}
+          {poster && <Sharp src={poster} width={256} className="dt-art dt-art-blur" blurOnly />}
+          {backdrop && <Sharp src={backdrop} width={Math.min(1280, window.innerWidth)} className="dt-art" />}
+          {!backdrop && poster && <Sharp src={poster} width={384} className="dt-poster" />}
           <div className="dt-hero-text">
             <h2>{name}</h2>
             {info?.tagline && <p className="dt-tagline">{info.tagline}</p>}

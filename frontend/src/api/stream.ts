@@ -3,6 +3,13 @@ import { api as client, mediaUrl } from "./client";
 /* Affiches et logos passent par le moteur : téléchargés une fois, réduits à la taille affichée et gardés sur le disque
  * (stream/images.py). Le défilement ne décode plus d'images de 1000 × 1500 et rien n'est retéléchargé au lancement. */
 const PIC_SIZES = [64, 96, 128, 192, 256, 384, 512, 768, 1280, 1920, 2560];
+export type Stage = "quick" | "provider" | "full";
+const STAGE: Record<Stage, string> = { quick: "?quick=1", provider: "?extras=0", full: "" };
+
+/** The image each artwork already shows on screen (a card): a sheet or the hero draws it at once while the sharp,
+ * bigger one loads. */
+export const shownPics = new Map<string, string>();
+
 export function pic(src: string | null | undefined, cssWidth: number): string | undefined {
   if (!src) return undefined;
   if (!/^https?:\/\//i.test(src)) return src;
@@ -382,13 +389,15 @@ export const stream = {
     ),
   channelEpg: (id: string) => cached<{ programmes: Programme[] }>(`${S}/channel/${enc(id)}/epg`, 60_000),
   search: (q: string, kind: "" | Kind = "") => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string; archive?: number; archive_days?: number })[] }>(`${S}/search?q=${enc(q)}${kind ? `&kind=${kind}` : ""}`),
-  vod: (id: string, quick = false) => client.get<VodInfo>(`${S}/vod/${enc(id)}${quick ? "?quick=1" : ""}`),
+  /** ``stage`` : "quick" ce qui est sur le PC, "provider" + la fiche du fournisseur, "full" + TMDB, Wikidata, IMDb. */
+  vod: (id: string, stage: Stage = "full") => client.get<VodInfo>(`${S}/vod/${enc(id)}${STAGE[stage]}`),
   versions: (type: "movie" | "series", id: string) =>
     api.get<{ tmdb: string | null; imdb?: string | null; versions: WorkVersion[] }>(`${S}/versions/${type}/${enc(id)}`),
   tmdbKey: (key: string) => api.post<{ tmdb: boolean }>(`${S}/tmdb`, { key }),
   remote: () => api.get<RemoteInfo>(`${S}/remote`),
   setRemote: (enabled: boolean, reset = false) => quiet.post<RemoteInfo>(`${S}/remote`, { enabled, reset }),
-  series: (id: string, refresh = false, quick = false) => client.get<SeriesInfo>(`${S}/series/${enc(id)}?refresh=${refresh}${quick ? "&quick=1" : ""}`),
+  series: (id: string, refresh = false, stage: Stage = "full") =>
+    client.get<SeriesInfo>(`${S}/series/${enc(id)}?refresh=${refresh}${STAGE[stage].replace("?", "&")}`),
   favorite: (type: string, item: string, on: boolean) => api.post(`${S}/favorite`, { type, item, on }),
   hide: (type: string, item: string, on: boolean) => api.post(`${S}/hidden`, { type, item, on }),
   hidden: () => api.get<{ items: { type: string; item: string; name: string }[] }>(`${S}/hidden`),

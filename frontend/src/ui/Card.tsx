@@ -1,6 +1,6 @@
 import { Check, Play, Plus, Star } from "lucide-react";
 import { MouseEvent, memo, useState } from "react";
-import { HistoryRow, Item, Kind, pic } from "../api/stream";
+import { HistoryRow, Item, Kind, pic, shownPics } from "../api/stream";
 import { Target, hoverDetails, openDetails, play, toggleFav, useFav } from "../store/actions";
 
 /** Artwork that fades in once decoded; a quiet tile with the title when there is none (or it fails). */
@@ -10,7 +10,26 @@ function Art({ src, width, title, fit = "cover" }: { src?: string | null; width:
   if (!url || state === "fail") return <div className="art art-none"><span>{title}</span></div>;
   return (
     <img className={`art art-${fit} ${state === "ok" ? "is-in" : ""}`} src={url} alt="" loading="lazy" decoding="async" draggable={false}
-      onLoad={() => setState("ok")} onError={() => setState("fail")} />
+      onLoad={() => {
+        setState("ok");
+        if (src) shownPics.set(src, url);
+      }} onError={() => setState("fail")} />
+  );
+}
+
+/** A big artwork drawn at once from the copy already on screen (a card's), the sharp one fading in over it. */
+export function Sharp({ src, width, className, blurOnly }: { src?: string | null; width: number; className: string; blurOnly?: boolean }) {
+  const [ready, setReady] = useState<string | null>(null);
+  if (!src) return null;
+  const low = shownPics.get(src);
+  const high = pic(src, width);
+  if (blurOnly && low) return <img className={className} src={low} alt="" draggable={false} />;
+  return (
+    <>
+      {low && ready !== high && <img className={className} src={low} alt="" draggable={false} />}
+      <img className={`${className} sharp ${ready === high || !low ? "is-in" : ""}`} src={high} alt="" draggable={false}
+        decoding="async" onLoad={() => setReady(high ?? null)} />
+    </>
   );
 }
 

@@ -26,7 +26,7 @@ function Hero({ item }: { item: Item }) {
     let alive = true;
     setInfo(null);
     setShown(false);
-    stream.vod(item.id).then((v) => alive && setInfo(v)).catch(() => undefined);
+    stream.vod(item.id, "provider").then((v) => alive && setInfo(v)).catch(() => undefined);
     return () => {
       alive = false;
     };

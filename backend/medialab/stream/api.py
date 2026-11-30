@@ -976,7 +976,7 @@ def register(app: FastAPI, S) -> None:
     # ``quick`` : la fiche avec ce qui est déjà sur le PC, sans rien demander au réseau (elle s'affiche à l'instant) ;
     # l'interface redemande ensuite la fiche complète (fournisseur, TMDB, Wikidata) et la complète en place.
     @app.get("/api/stream/vod/{vid}")
-    async def vod(vid: str, quick: bool = False):
+    async def vod(vid: str, quick: bool = False, extras: bool = True):
         def run():
             a = sess.require_account()
             c = client(a) if a["kind"] == "xtream" and not quick else None
@@ -986,8 +986,9 @@ def register(app: FastAPI, S) -> None:
                 if c:
                     c.close()
             versions.remember_tmdb(store, a["id"], "movie", vid, d.get("tmdb_id"))
-            catalog.enrich(store, a["id"], "movie", d, sess.profile, sess.show_adult(), sess.quality(), network=not quick)
-            d["complete"] = not quick
+            catalog.enrich(store, a["id"], "movie", d, sess.profile, sess.show_adult(), sess.quality(),
+                           network=not quick and extras)
+            d["complete"] = not quick and extras
             d["resume"] = catalog.resume_point(store, sess.profile, a["id"], "movie", vid)
             d["fav"] = bool(store.one("SELECT 1 FROM favorites WHERE profile=? AND account=? AND type='movie' AND item=?",
                                       (sess.profile, a["id"], vid)))
@@ -995,7 +996,7 @@ def register(app: FastAPI, S) -> None:
         return await run_in_threadpool(run)
 
     @app.get("/api/stream/series/{sid}")
-    async def series(sid: str, refresh: bool = False, quick: bool = False):
+    async def series(sid: str, refresh: bool = False, quick: bool = False, extras: bool = True):
         def run():
             a = sess.require_account()
             c = client(a) if a["kind"] == "xtream" and not quick else None
@@ -1005,8 +1006,10 @@ def register(app: FastAPI, S) -> None:
                 if c:
                     c.close()
             versions.remember_tmdb(store, a["id"], "series", sid, d.get("tmdb_id"))
-            catalog.enrich(store, a["id"], "series", d, sess.profile, sess.show_adult(), sess.quality(), network=not quick)
-            d["complete"] = not quick
+            # ``extras=false`` : la fiche du fournisseur (épisodes, résumé) sans attendre TMDB, Wikidata ni IMDb
+            catalog.enrich(store, a["id"], "series", d, sess.profile, sess.show_adult(), sess.quality(),
+                           network=not quick and extras)
+            d["complete"] = not quick and extras
             d["fav"] = bool(store.one("SELECT 1 FROM favorites WHERE profile=? AND account=? AND type='series' AND item=?",
                                       (sess.profile, a["id"], sid)))
             return d

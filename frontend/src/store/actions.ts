@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Item, SeriesInfo, VodInfo, stream } from "../api/stream";
+import { Item, SeriesInfo, Stage, VodInfo, stream } from "../api/stream";
 import { Target, usePlayer } from "./player";
 import { toastError, useApp } from "./app";
 
@@ -59,6 +59,8 @@ type Sheet = VodInfo | SeriesInfo;
 interface Loading {
   at: number;
   quick?: Promise<Sheet>;
+  /** The provider's sheet (episodes, plot) without TMDB / Wikidata / IMDb: often seconds before the full one. */
+  provider?: Promise<Sheet>;
   full?: Promise<Sheet>;
   /** The best answer received so far (full when it is there). */
   best?: Sheet;
@@ -76,11 +78,14 @@ export function prefetchDetails(t: Target): Loading {
   let l = sheets.get(key);
   if (l && Date.now() - l.at < SHEET_TTL) return l;
   l = { at: Date.now() };
-  const one = (quick: boolean) => (t.kind === "series" ? stream.series(t.id, false, quick) : stream.vod(t.id, quick)) as Promise<Sheet>;
+  const one = (stage: Stage) => (t.kind === "series" ? stream.series(t.id, false, stage) : stream.vod(t.id, stage)) as Promise<Sheet>;
   const entry = l;
-  entry.quick = one(true).then((r) => (entry.best ??= r, r));
-  entry.full = one(false).then((r) => (entry.best = r, r));
+  entry.quick = one("quick").then((r) => (entry.best ??= r, r));
+  entry.provider = one("provider").then((r) => (entry.best?.complete ? entry.best : (entry.best = r), r));
+  // after the provider's answer (kept on the PC by then): the provider is not asked twice at the same time
+  entry.full = entry.provider.catch(() => undefined).then(() => one("full")).then((r) => (entry.best = r, r));
   entry.quick.catch(() => undefined);
+  entry.provider.catch(() => undefined);
   entry.full.catch(() => sheets.delete(key)); // an error is not kept: the next opening asks again
   sheets.set(key, entry);
   if (sheets.size > 80) sheets.delete(sheets.keys().next().value as string);

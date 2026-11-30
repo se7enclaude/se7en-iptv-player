@@ -75,6 +75,7 @@ html.watching .dt-back {
   object-fit: cover;
   object-position: center 22%;
 }
+.dt-art-blur,
 .dt-hero-poster .dt-art {
   filter: blur(44px) saturate(1.2);
   transform: scale(1.25);
@@ -373,4 +374,13 @@ html.watching .dt-back {
   font-weight: 700;
   font-size: var(--fs-small);
   color: var(--text-2);
+}
+
+/* l'image nette arrive par-dessus la copie déjà affichée */
+.sharp {
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+}
+.sharp.is-in {
+  opacity: 1;
 }

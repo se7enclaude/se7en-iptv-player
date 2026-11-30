@@ -126,8 +126,11 @@ def test_full_flow(api, server, tmp_path):
 
     # série
     se = api.get("/api/stream/items/series", headers=H).json()["items"][0]
+    # étape « fournisseur » : les épisodes, sans attendre les compléments (TMDB, Wikidata, IMDb)
+    early = api.get(f"/api/stream/series/{se['id']}?extras=0", headers=H).json()
+    assert early["seasons"] and early["complete"] is False
     info = api.get(f"/api/stream/series/{se['id']}", headers=H).json()
-    assert info["seasons"]
+    assert info["seasons"] and info["complete"] is True
 
     # favoris, recherche
     api.post("/api/stream/favorite", headers=H, json={"type": "live", "item": ch["id"]})

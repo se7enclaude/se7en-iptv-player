@@ -56,8 +56,8 @@ function note(text: string, ms = 3500): void {
 /** A series card says « play »: the episode in progress, else the first one not seen yet, else the very first. */
 async function episodeOf(seriesId: string): Promise<Target> {
   // the episodes already on this PC answer at once; the provider is asked only when there are none yet
-  let info = await stream.series(seriesId, false, true).catch(() => null);
-  if (!info?.seasons.some((s) => s.episodes.length)) info = await stream.series(seriesId);
+  let info = await stream.series(seriesId, false, "quick").catch(() => null);
+  if (!info?.seasons.some((s) => s.episodes.length)) info = await stream.series(seriesId, false, "provider");
   const all = info.seasons.flatMap((s) => s.episodes.map((e) => ({ ...e, season: s.season })));
   if (!all.length) throw new Error("Cette série n'a pas encore d'épisode.");
   const e = all.find((x) => x.progress > 0.02 && !x.watched) ?? all.find((x) => !x.watched) ?? all[0];
@@ -138,7 +138,7 @@ export async function nextEpisode(item: Playing): Promise<void> {
   if (!item.series) return p.close();
   const s = await stream.settings().catch(() => null);
   if (s && s.auto_next === false) return p.close();
-  const info = await stream.series(item.series);
+  const info = await stream.series(item.series, false, "provider");
   const all = info.seasons.flatMap((x) => x.episodes.map((e) => ({ ...e, season: x.season })));
   const i = all.findIndex((e) => e.id === item.id);
   const next = i >= 0 ? all[i + 1] : undefined;
