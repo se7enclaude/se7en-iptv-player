@@ -2,7 +2,7 @@ import { api as client, mediaUrl } from "./client";
 
 /* Affiches et logos passent par le moteur : téléchargés une fois, réduits à la taille affichée et gardés sur le disque
  * (stream/images.py). Le défilement ne décode plus d'images de 1000 × 1500 et rien n'est retéléchargé au lancement. */
-const PIC_SIZES = [64, 96, 128, 192, 256, 384, 512, 768, 1280];
+const PIC_SIZES = [64, 96, 128, 192, 256, 384, 512, 768, 1280, 1920, 2560];
 export function pic(src: string | null | undefined, cssWidth: number): string | undefined {
   if (!src) return undefined;
   if (!/^https?:\/\//i.test(src)) return src;

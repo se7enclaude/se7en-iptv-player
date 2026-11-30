@@ -164,8 +164,8 @@ function Sheet({ t }: { t: Target }) {
       <article className="dt" role="dialog" aria-modal="true" aria-label={name}>
         <button className="icon-btn dt-close" onClick={closeDetails} aria-label="Fermer"><X size={22} /></button>
         <header className={`dt-hero ${backdrop ? "" : "dt-hero-poster"}`}>
-          {(backdrop || poster) && <img className="dt-art" src={pic(backdrop || poster, backdrop ? 1280 : 256)} alt="" draggable={false} />}
-          {!backdrop && poster && <img className="dt-poster" src={pic(poster, 256)} alt="" draggable={false} />}
+          {(backdrop || poster) && <img className="dt-art" src={pic(backdrop || poster, backdrop ? Math.min(1280, window.innerWidth) : 256)} alt="" draggable={false} />}
+          {!backdrop && poster && <img className="dt-poster" src={pic(poster, 384)} alt="" draggable={false} />}
           <div className="dt-hero-text">
             <h2>{name}</h2>
             {info?.tagline && <p className="dt-tagline">{info.tagline}</p>}

@@ -6,6 +6,7 @@ abonnement et par type est gardé en mémoire et refait après chaque mise à jo
 """
 from __future__ import annotations
 
+import re
 import threading
 from dataclasses import dataclass, field
 
@@ -32,6 +33,19 @@ def _trigrams(s: str) -> set[str]:
     return {s[i:i + 3] for i in range(len(s) - 2)}
 
 
+# « |FR| Spider-Man », « [VOST] … », « FR - … », « 4K: … » : l'étiquette du fournisseur devant le titre n'en fait pas partie
+_TAG = re.compile(r"^\s*(?:\|[^|]{1,14}\||\[[^\]]{1,14}\]|\([^)]{1,8}\)|[A-Z0-9]{2,5}\s*[-:|]\s)\s*")
+
+
+def _untag(name: str) -> str:
+    for _ in range(3):
+        cut = _TAG.sub("", name or "", count=1)
+        if cut == name or not cut.strip():
+            break
+        name = cut
+    return name
+
+
 def _clean(s: str) -> str:
     """norm() puis sans ponctuation : « spider-man » et « spiderman » se rapprochent."""
     return " ".join("".join(ch if ch.isalnum() or ch == "+" else " " for ch in norm(s)).split())
@@ -56,7 +70,7 @@ def _index(store: Store, aid: str, typ: str) -> _Index:
 def _build(store: Store, aid: str, typ: str, stamp: float) -> _Index:
     idx = _Index(stamp)
     for k, r in enumerate(store.q(f"SELECT id, name FROM {catalog.TABLE[typ]} WHERE account=?", (aid,))):
-        n = _clean(r["name"])
+        n = _clean(_untag(r["name"]))
         idx.ids.append(r["id"])
         idx.names.append(n)
         idx.words.append(n.split())
@@ -74,6 +88,7 @@ def warm(store: Store, aid: str) -> None:
     # index : la seconde attend la première (verrou par index) puis reprend son résultat
     for typ in catalog.TABLE:
         _index(store, aid, typ)
+    catalog._epg_titles(store, aid)  # les titres du guide aussi
 
 
 def warm_later(store: Store, aid: str) -> None:
@@ -106,8 +121,15 @@ def _word_hit(q: str, words: list[str], joined: str) -> float:
             return 0.7
         # mots collés ou coupés : « spidrman » ↔ « spider man »
         glued = joined.replace(" ", "")
-        if _close(q, glued[:len(q) + 1], lim) or _close(q, glued[:len(q)], lim):
-            return 0.7
+        if len(q) >= 5 and q in glued:
+            return 0.95
+        # à partir de chaque mot : « spidrman » ↔ « amazing spider man »
+        pos = 0
+        for w in words:
+            g = glued[pos:]
+            pos += len(w)
+            if _close(q, g[:len(q) + 1], lim) or _close(q, g[:len(q)], lim):
+                return 0.7
     return 0.0
 
 

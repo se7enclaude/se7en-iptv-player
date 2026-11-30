@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from typing import Any
 
@@ -191,8 +192,11 @@ def _attach_now(store: Store, aid: str, rows: list[dict]) -> None:
         return
     # start borné aussi par le bas (un programme dure moins d'un jour) : l'index (account, start) ne parcourt plus
     # tout le passé du guide
-    progs = store.q(f"SELECT channel, start, stop, title FROM epg WHERE account=? AND channel IN ({','.join('?' * len(ids))}) "
-                    "AND start>? AND stop>? AND start<? ORDER BY start", [aid] + ids + [now - 86400, now, now + 6 * 3600])
+    # trié ici et « +start » : SQLite passe par la clé (account, channel, start) — quelques lignes par chaîne — au lieu
+    # de l'index par heure, qui lisait tout le guide de la journée (80 ms par rangée de chaînes au lieu de 1 ms)
+    progs = sorted(store.q(f"SELECT channel, start, stop, title FROM epg WHERE account=? AND channel IN ({','.join('?' * len(ids))}) "
+                           "AND +start>? AND stop>? AND +start<?", [aid] + ids + [now - 86400, now, now + 6 * 3600]),
+                   key=lambda p: p["start"])
     nowmap: dict[str, dict] = {}
     nextmap: dict[str, dict] = {}
     for p in progs:
@@ -212,8 +216,9 @@ def guide(store: Store, aid: str, profile: str, show_adult: bool, category: str,
     end = start + hours * 3600
     progs: dict[str, list] = {}
     if ids:
-        for p in store.q(f"SELECT channel, start, stop, title, descr, category FROM epg WHERE account=? AND channel IN "
-                         f"({','.join('?' * len(ids))}) AND stop>? AND start<? ORDER BY start", [aid] + ids + [start, end]):
+        for p in sorted(store.q(f"SELECT channel, start, stop, title, descr, category FROM epg WHERE account=? AND channel IN "
+                                f"({','.join('?' * len(ids))}) AND stop>? AND +start<? AND +start>?", [aid] + ids + [start, end, start - 86400]),
+                        key=lambda p: p["start"]):
             progs.setdefault(p["channel"], []).append(p)
     for r in page["items"]:
         r["programmes"] = progs.get(r.get("epg_id") or "", [])
@@ -229,6 +234,30 @@ def channel_epg(store: Store, aid: str, channel_id: str, days_back: int = 7, day
                    "ORDER BY start", (aid, ch["epg_id"], now - days_back * 86400, now + days_fwd * 86400))
 
 
+# Titres du guide gardés en mémoire (un titre → ses lignes) : chercher « journal » ne relit plus les 260 000 programmes
+# avec LIKE à chaque lettre tapée (250 ms), on parcourt les quelques dizaines de milliers de titres différents (≈ 15 ms).
+_EPG_TITLES: dict[str, tuple] = {}
+_EPG_LOCK = threading.Lock()
+
+
+def _epg_titles(store: Store, aid: str) -> dict[str, list[tuple[int, int, int]]]:
+    """norm du titre → [(rowid, start, stop)]."""
+    acc = store.one("SELECT epg_synced FROM accounts WHERE id=?", (aid,)) or {}
+    top = store.one("SELECT MAX(rowid) AS m FROM epg") or {}
+    # refait après chaque mise à jour du guide (et au moins toutes les 6 h, les vieux programmes sortent)
+    stamp = (acc.get("epg_synced"), top.get("m"), int(time.time() // 21600))
+    with _EPG_LOCK:
+        hit = _EPG_TITLES.get(aid)
+        if hit and hit[0] == stamp:
+            return hit[1]
+        titles: dict[str, list[tuple[int, int, int]]] = {}
+        for r in store.q("SELECT rowid AS r, norm, start, stop FROM epg WHERE account=? AND +stop>?",
+                         (aid, int(time.time()) - 8 * 86400)):
+            titles.setdefault(r["norm"] or "", []).append((r["r"], r["start"], r["stop"]))
+        _EPG_TITLES[aid] = (stamp, titles)
+        return titles
+
+
 def search_all(store: Store, aid: str, profile: str, show_adult: bool, query: str, limit: int = 30,
                programmes_only: bool = False) -> dict:
     out = {} if programmes_only else {typ: items(store, aid, typ, profile, show_adult, "__all", query, 0, limit)["items"]
@@ -236,17 +265,33 @@ def search_all(store: Store, aid: str, profile: str, show_adult: bool, query: st
     words = norm(query).split()
     if words:
         now = int(time.time())
-        where = " AND ".join("e.norm LIKE ?" for _ in words)
+        found = [r for t, rs in _epg_titles(store, aid).items() if all(w in t for w in words) for r in rs]
+        # les plus proches d'abord (à venir, puis passés récents) : seules quelques centaines de lignes sont lues
+        soon = sorted((r for r in found if r[2] > now), key=lambda r: r[1])[:limit * 6]
+        before = sorted((r for r in found if r[2] <= now and r[1] > now - 7 * 86400), key=lambda r: -r[1])[:limit * 6]
+        rowids = [r[0] for r in soon + before]
+        if not rowids:
+            out["programmes"] = []
+            return out
         cols = ("e.channel, e.start, e.stop, e.title, e.descr, c.id AS channel_id, c.name AS channel_name, c.logo, "
                 "c.archive, c.archive_days")
-        src = f"FROM epg e JOIN channels c ON c.account=e.account AND c.epg_id=e.channel WHERE e.account=? AND {where}"
-        like = [f"%{w}%" for w in words]
+        progs: list[dict] = []
+        for i in range(0, len(rowids), 900):  # limite du nombre de « ? » d'une requête
+            chunk = rowids[i:i + 900]
+            progs += store.q(f"SELECT {cols} FROM epg e JOIN channels c ON c.account=e.account AND c.epg_id=e.channel "
+                             f"WHERE e.rowid IN ({','.join('?' * len(chunk))}) AND e.start>?", [*chunk, now - 7 * 86400])
+        seen: set = set()
+        uniq = []
+        for p in progs:  # une chaîne en plusieurs exemplaires (SD / HD) : le programme une seule fois
+            k = (p["channel"], p["start"])
+            if k not in seen:
+                seen.add(k)
+                uniq.append(p)
         # d'abord ce qui passe maintenant et ce qui vient ; ensuite ce qui est passé, seulement là où on peut le revoir
-        coming = store.q(f"SELECT {cols} {src} AND e.stop>? GROUP BY e.channel, e.start ORDER BY e.start LIMIT ?",
-                         [aid] + like + [now, limit])
-        past = store.q(f"SELECT {cols} {src} AND e.stop<=? AND e.start>? AND c.archive>0 GROUP BY e.channel, e.start "
-                       "ORDER BY e.start DESC LIMIT ?", [aid] + like + [now, now - 7 * 86400, max(0, limit - len(coming))])
-        out["programmes"] = coming + [p for p in past if p["start"] > now - (p["archive_days"] or 7) * 86400]
+        coming = sorted((p for p in uniq if p["stop"] > now), key=lambda p: p["start"])[:limit]
+        past = sorted((p for p in uniq if p["stop"] <= now and p["archive"] and p["start"] > now - (p["archive_days"] or 7) * 86400),
+                      key=lambda p: -p["start"])[:max(0, limit - len(coming))]
+        out["programmes"] = coming + past
     else:
         out["programmes"] = []
     return out

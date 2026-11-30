@@ -34,7 +34,7 @@ function Hero({ item }: { item: Item }) {
   const t = { kind: "movie" as const, id: item.id, title: item.name };
   const backdrop = info?.backdrop;
   // the wide artwork when the source has one; otherwise the poster, blurred as a backdrop and sharp on the side
-  const bg = pic(backdrop || item.logo, backdrop ? 1280 : 256);
+  const bg = pic(backdrop || item.logo, backdrop ? window.innerWidth : 256);
   const plot = info?.plot || item.plot;
   const facts = [info?.year ?? item.year, duration(info?.duration), info?.genre?.split(",")[0]?.trim()].filter(Boolean);
   const rating = info?.rating ?? item.rating;
@@ -44,7 +44,7 @@ function Hero({ item }: { item: Item }) {
         {bg && <img src={bg} alt="" className={shown ? "is-in" : ""} onLoad={() => setShown(true)} draggable={false} />}
       </div>
       {!backdrop && item.logo && (
-        <img className="hero-sheet" src={pic(item.logo, 384)} alt="" aria-hidden="true" draggable={false} />
+        <img className="hero-sheet" src={pic(item.logo, 512)} alt="" aria-hidden="true" draggable={false} />
       )}
       <div className="hero-text">
         <p className="eyebrow">À la une · Film</p>

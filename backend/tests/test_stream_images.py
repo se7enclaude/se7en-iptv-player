@@ -32,7 +32,7 @@ def test_bucket_rounds_up_to_a_served_width():
     assert images.bucket(10) == 64
     assert images.bucket(216) == 256
     assert images.bucket(384) == 384
-    assert images.bucket(5000) == 1280
+    assert images.bucket(5000) == 2560
 
 
 def test_shrink_reduces_big_posters_and_never_enlarges():

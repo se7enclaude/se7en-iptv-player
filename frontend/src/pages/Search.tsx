@@ -37,13 +37,13 @@ function Body() {
   const [picked, setPicked] = useState<Found | null>(null);
   const q = query.trim();
 
-  // results as you type: asked 180 ms after the last key, an answer to an older text is ignored
+  // results as you type: asked 110 ms after the last key, an answer to an older text is ignored
   useEffect(() => {
     if (q.length < 2) return;
     let alive = true;
     const t = window.setTimeout(() => {
       stream.search(q).then((data) => alive && (setRes({ q, data }), setFailed(false))).catch(() => alive && setFailed(true));
-    }, 180);
+    }, 110);
     return () => {
       alive = false;
       window.clearTimeout(t);
