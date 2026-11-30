@@ -45,3 +45,15 @@ def test_provider_tags_in_front_of_titles_are_ignored_by_search():
     assert _untag("Mr. Robot") == "Mr. Robot"
     assert _word_hit("spiderman", ["the", "amazing", "spider", "man"], "the amazing spider man") > 0
     assert _word_hit("spidrman", ["amazing", "spider", "man"], "amazing spider man") > 0
+
+
+def test_search_filter_returns_only_the_chosen_kind(monkeypatch):
+    from medialab.stream import catalog, search
+    asked = []
+    monkeypatch.setattr(search, "rank", lambda store, aid, typ, q, limit: asked.append(typ) or [])
+    monkeypatch.setattr(catalog, "search_all", lambda *a, **k: {"programmes": ["p"]})
+    out = search.search(None, "a", "p", False, "batman", "", 90, "movie")
+    assert asked == ["movie"] and out["live"] == [] and out["series"] == [] and out["programmes"] == []
+    asked.clear()
+    out = search.search(None, "a", "p", False, "tf1", "", 90, "live")
+    assert asked == ["live"] and out["programmes"] == ["p"]

@@ -966,10 +966,12 @@ def register(app: FastAPI, S) -> None:
         return {"programmes": await run_in_threadpool(catalog.channel_epg, store, a["id"], cid)}
 
     @app.get("/api/stream/search")
-    async def search(q: str):
+    async def search(q: str, kind: str = ""):
         a = sess.require_account()
         from . import search as smart
-        return await run_in_threadpool(smart.search, store, a["id"], sess.profile, sess.show_adult(), q, sess.quality())
+        kind = kind if kind in smart.KINDS else ""
+        return await run_in_threadpool(smart.search, store, a["id"], sess.profile, sess.show_adult(), q, sess.quality(),
+                                       90 if kind else 30, kind)
 
     # ``quick`` : la fiche avec ce qui est déjà sur le PC, sans rien demander au réseau (elle s'affiche à l'instant) ;
     # l'interface redemande ensuite la fiche complète (fournisseur, TMDB, Wikidata) et la complète en place.

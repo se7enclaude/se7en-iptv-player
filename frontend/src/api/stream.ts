@@ -381,7 +381,7 @@ export const stream = {
       60_000,
     ),
   channelEpg: (id: string) => cached<{ programmes: Programme[] }>(`${S}/channel/${enc(id)}/epg`, 60_000),
-  search: (q: string) => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string; archive?: number; archive_days?: number })[] }>(`${S}/search?q=${enc(q)}`),
+  search: (q: string, kind: "" | Kind = "") => api.get<{ live: Item[]; movie: Item[]; series: Item[]; programmes: (Programme & { channel_id: string; channel_name: string; logo?: string; archive?: number; archive_days?: number })[] }>(`${S}/search?q=${enc(q)}${kind ? `&kind=${kind}` : ""}`),
   vod: (id: string, quick = false) => client.get<VodInfo>(`${S}/vod/${enc(id)}${quick ? "?quick=1" : ""}`),
   versions: (type: "movie" | "series", id: string) =>
     api.get<{ tmdb: string | null; imdb?: string | null; versions: WorkVersion[] }>(`${S}/versions/${type}/${enc(id)}`),

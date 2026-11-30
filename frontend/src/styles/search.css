@@ -224,3 +224,16 @@
   gap: 6px;
   color: var(--ok);
 }
+
+/* filtre : tout / chaînes / films / séries */
+.sr-filters {
+  justify-self: start;
+  width: min(460px, 100%);
+}
+.sr-hint .sr-filters {
+  margin-top: 20px;
+}
+.sr-page {
+  display: grid;
+  gap: 28px;
+}

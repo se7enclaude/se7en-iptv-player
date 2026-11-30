@@ -186,9 +186,13 @@ def rank(store: Store, aid: str, typ: str, query: str, limit: int = 60) -> list[
     return [(i, s, why) for i, (s, why) in best]
 
 
-def search(store: Store, aid: str, profile: str, show_adult: bool, query: str, quality: str, limit: int = 30) -> dict:
-    out: dict = {}
+def search(store: Store, aid: str, profile: str, show_adult: bool, query: str, quality: str, limit: int = 30,
+           kind: str = "") -> dict:
+    """``kind`` (live / movie / series) : seulement ce type, avec davantage de résultats ; vide = tout."""
+    out: dict = {typ: [] for typ in KINDS}
     for typ in KINDS:
+        if kind and typ != kind:
+            continue
         ranked = rank(store, aid, typ, query, limit)
         if not ranked:
             out[typ] = []
@@ -207,6 +211,8 @@ def search(store: Store, aid: str, profile: str, show_adult: bool, query: str, q
         for r in rows[:limit]:
             r["why"] = why.get(r["id"]) or next((why[v["id"]] for v in r.get("variants") or [] if why.get(v["id"])), "")
         out[typ] = rows[:limit]
-    out["programmes"] = catalog.search_all(store, aid, profile, show_adult, query, limit, programmes_only=True)["programmes"]
+    # le guide va avec les chaînes
+    out["programmes"] = catalog.search_all(store, aid, profile, show_adult, query, min(limit, 30),
+                                           programmes_only=True)["programmes"] if kind in ("", "live") else []
     return out
 
