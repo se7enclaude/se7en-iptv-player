@@ -1,10 +1,6 @@
-## se7en IPTV Player 2.3.0 — Nouvelle interface façon console
+## se7en IPTV Player 2.3.1
 
-- **Nouvelle interface façon console**, dans la même famille visuelle que Seventh OS : fond graphite, titres en grandes capitales, boutons en relief comme des touches, cartes arrondies.
-- **Sélection bien visible** : au clavier ou à la manette, l'élément choisi grossit légèrement et s'entoure d'un liseré rouge lumineux.
-- **Barre des touches** en bas de l'écran : A valider, B retour, LB / RB pour changer de rubrique, / pour rechercher. Elle indique aussi quand une manette est branchée.
-- **LB / RB à la manette** (Page préc. / Page suiv. au clavier) passent d'une rubrique à l'autre : Accueil, Direct, Films, Séries, Ma liste.
-- Animations plus fluides ; le réglage « Réduire les animations » est toujours respecté.
+- **Manette** : un bouton encore enfoncé quand tu reviens sur l'appli depuis un jeu ne déclenche plus rien ; il faut le relâcher puis appuyer de nouveau. La manette reste ignorée tant que l'appli n'est pas au premier plan.
 
 Tes listes, tes favoris et tes réglages sont gardés.
 
