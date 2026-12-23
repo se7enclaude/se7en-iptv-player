@@ -113,6 +113,7 @@ const REPEAT_NEXT = 130;
 /* standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 9 Start, 12-15 the cross */
 const BUTTON_KEYS: Record<number, string> = { 1: "Escape", 2: "s", 3: "f", 4: "PageUp", 5: "PageDown", 9: " ", 12: "ArrowUp", 13: "ArrowDown", 14: "ArrowLeft", 15: "ArrowRight" };
 const held = new Map<string, number>();
+let away = false;
 let raf = 0;
 
 function press(key: string): void {
@@ -131,7 +132,11 @@ function confirm(): void {
 
 function poll(): void {
   raf = requestAnimationFrame(poll);
-  if (document.hidden || !document.hasFocus()) return;
+  // the app is not in front (a game, another window): the gamepad is not ours
+  if (document.hidden || !document.hasFocus()) {
+    away = true;
+    return;
+  }
   const now = performance.now();
   const down = new Set<string>();
   for (const pad of navigator.getGamepads()) {
@@ -146,6 +151,11 @@ function poll(): void {
     else if (Math.abs(y) > 0.55) down.add(y > 0 ? "ArrowDown" : "ArrowUp");
   }
   for (const k of [...held.keys()]) if (!down.has(k)) held.delete(k);
+  if (away) {
+    // back in front: a button still held from the game acts only once released and pressed again
+    away = false;
+    for (const k of down) held.set(k, Infinity);
+  }
   for (const k of down) {
     const next = held.get(k);
     if (next !== undefined && now < next) continue;
