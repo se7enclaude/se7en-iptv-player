@@ -53,10 +53,30 @@ function SearchBox() {
   );
 }
 
+/** LB / RB on the gamepad (PageUp / PageDown on the keyboard): the previous / next section, like a console's tabs. */
+function useSectionKeys(page: Page, go: (p: Page) => void) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "PageUp" && e.key !== "PageDown") return;
+      if (document.documentElement.classList.contains("watching")) return; // the player zaps with them
+      if (document.querySelector(".dialog-back, .dt-back")) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? "")) return;
+      e.preventDefault();
+      const i = NAV.findIndex((n) => n.page === page);
+      const step = e.key === "PageDown" ? 1 : -1;
+      const next = NAV[((i < 0 ? (step > 0 ? -1 : 0) : i) + step + NAV.length) % NAV.length];
+      go(next.page);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [page, go]);
+}
+
 /** Top bar: see-through over the banner, solid once the page scrolls. */
 export function Header() {
   const page = useApp((s) => s.page);
   const go = useApp((s) => s.go);
+  useSectionKeys(page, go);
   const account = useCatalog((s) => activeAccount(s.state));
   const sync = useCatalog((s) => (account ? s.sync[account.id] : undefined));
   const [solid, setSolid] = useState(false);
@@ -73,12 +93,15 @@ export function Header() {
         <Brand size={26} />
       </button>
       <nav className="header-nav" aria-label="Rubriques">
+        <span className="key" aria-hidden="true" title="Rubrique précédente (Page préc.)">LB</span>
         {NAV.map((n) => (
           <button key={n.page} className="nav-link" aria-current={page === n.page ? "page" : undefined} onClick={() => go(n.page)}>
             {n.label}
           </button>
         ))}
+        <span className="key" aria-hidden="true" title="Rubrique suivante (Page suiv.)">RB</span>
       </nav>
+      <span className="header-spacer" />
       <div className="header-tools">
         {busy && (
           <span className="header-sync" title={sync.label}>

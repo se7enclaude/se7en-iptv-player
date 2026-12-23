@@ -289,7 +289,7 @@ html.watching .shell {
   bottom: 96px;
   display: flex;
   max-height: min(60vh, 520px);
-  background: rgba(24, 24, 24, 0.96);
+  background: rgba(17, 19, 24, 0.96);
   border-radius: var(--r-m);
   box-shadow: var(--shadow-card);
   animation: enter var(--fast) var(--ease) backwards;
@@ -365,7 +365,7 @@ html.watching .shell {
   transform: translateX(-50%);
   padding: 10px 18px;
   border-radius: var(--r-s);
-  background: rgba(20, 20, 20, 0.86);
+  background: rgba(9, 10, 14, 0.86);
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
@@ -415,7 +415,7 @@ html.watching .shell {
   display: grid;
   gap: 8px;
   padding: 18px;
-  background: rgba(24, 24, 24, 0.94);
+  background: rgba(17, 19, 24, 0.94);
   border-radius: var(--r-m);
   box-shadow: var(--shadow-card);
 }

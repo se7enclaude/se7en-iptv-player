@@ -1,30 +1,58 @@
-/* se7en IPTV Player 2.0 : un seul thème, presque noir, une seule couleur d'accent. */
+/* se7en IPTV Player 2.3 : la DA « console » commune aux applis Seventh OS.
+   Nuit graphite, coques mates, une seule couleur (le rouge de l'appli), titres en Anton, texte en Manrope.
+   Les polices sont dans l'appli (aucun chargement réseau). */
+@font-face {
+  font-family: "Anton";
+  font-weight: 400;
+  font-display: block;
+  src: url("../assets/fonts/Anton-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Manrope";
+  font-weight: 200 800;
+  font-display: block;
+  src: url("../assets/fonts/Manrope-Variable.ttf") format("truetype");
+}
+
 :root {
   color-scheme: dark;
 
-  --bg: #141414;
-  --bg-deep: #0b0b0b;
-  --surface-1: #1c1c1c;
-  --surface-2: #262626;
-  --surface-3: #333333;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.22);
+  /* couleur de l'appli (celle de son cartouche dans la console) et le texte lisible dessus */
+  --acc: #ee2e37;
+  --acc-ink: #ffffff;
+  --acc-soft: color-mix(in srgb, var(--acc) 22%, transparent);
+  --acc-glow: color-mix(in srgb, var(--acc) 55%, transparent);
 
-  --text: #ffffff;
-  --text-2: #c4c4c4;
-  --text-3: #8c8c8c;
+  --bg: #07080b;
+  --bg-deep: #050609;
+  --shell: #15171d;
+  --shell-2: #1c1f27;
+  --shell-3: #252934;
+  /* anciens noms, gardés : toutes les feuilles s'en servent */
+  --surface-1: var(--shell);
+  --surface-2: var(--shell-2);
+  --surface-3: var(--shell-3);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.13);
 
-  --accent: #ee2e37;
-  --accent-hover: #ff4750;
-  --accent-press: #c9242c;
-  --accent-soft: rgba(238, 46, 55, 0.16);
-  --ok: #46d369;
+  --text: #f3f4f7;
+  --text-2: rgba(236, 238, 245, 0.74);
+  --text-3: rgba(226, 230, 240, 0.46);
 
-  --font-title: "Manrope", "Segoe UI", system-ui, sans-serif;
-  --font-text: "Geist", "Segoe UI", system-ui, sans-serif;
+  --accent: var(--acc);
+  --accent-hover: color-mix(in srgb, var(--acc) 82%, #fff);
+  --accent-press: color-mix(in srgb, var(--acc) 80%, #000);
+  --accent-soft: var(--acc-soft);
+  --ok: #4be38f;
+  --warn: #ffc54d;
+  --danger: #ff5f57;
 
-  --fs-hero: clamp(2.4rem, 4.6vw, 4.5rem);
-  --fs-h1: clamp(1.75rem, 2.4vw, 2.5rem);
+  --font-display: "Anton", "Bebas Neue", Impact, sans-serif;
+  --font-title: "Manrope", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-text: "Manrope", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  --fs-hero: clamp(2.6rem, 5.2vw, 4.75rem);
+  --fs-h1: clamp(2rem, 3vw, 3rem);
   --fs-h2: 1.375rem;
   --fs-body: 1rem;
   --fs-small: 0.875rem;
@@ -33,16 +61,24 @@
   /* gouttière des pages : les rangées s'alignent dessus */
   --gutter: clamp(24px, 4vw, 60px);
   --header-h: 68px;
+  --hints-h: 46px;
 
-  --r-s: 4px;
-  --r-m: 8px;
-  --r-l: 14px;
+  --r-s: 10px;
+  --r-m: 14px;
+  --r-l: 22px;
+  --r-card: 14px;
 
-  --fast: 200ms;
+  --fast: 160ms;
   --slow: 300ms;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
 
-  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 18px 34px rgba(0, 0, 0, 0.55);
+  /* le relief des touches : une arête sombre sous la coque */
+  --key-edge: 0 3px 0 #0a0b0e;
+  --key-top: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* l'élément choisi : liseré et halo de la couleur de l'appli */
+  --sel-ring: 0 0 0 2px var(--acc), 0 0 28px var(--acc-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

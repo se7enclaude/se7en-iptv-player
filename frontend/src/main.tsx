@@ -1,8 +1,3 @@
-import "@fontsource/geist/400.css";
-import "@fontsource/geist/500.css";
-import "@fontsource/geist/600.css";
-import "@fontsource/manrope/700.css";
-import "@fontsource/manrope/800.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -15,6 +10,7 @@ import "./styles/player.css";
 import "./styles/live.css";
 import "./styles/details.css";
 import "./styles/search.css";
+import "./styles/console.css";
 
 // a file dropped on the window must not replace the app by the file
 window.addEventListener("dragover", (e) => e.preventDefault());

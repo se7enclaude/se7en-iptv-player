@@ -41,8 +41,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to top, var(--bg) 0%, rgba(20, 20, 20, 0.72) 16%, rgba(20, 20, 20, 0) 46%),
-    linear-gradient(to right, rgba(11, 11, 11, 0.9) 0%, rgba(11, 11, 11, 0.66) 28%, rgba(11, 11, 11, 0.3) 55%, rgba(11, 11, 11, 0.08) 78%, rgba(11, 11, 11, 0) 100%);
+    linear-gradient(to top, var(--bg) 0%, rgba(9, 10, 14, 0.72) 16%, rgba(9, 10, 14, 0) 46%),
+    linear-gradient(to right, rgba(7, 8, 11, 0.9) 0%, rgba(7, 8, 11, 0.66) 28%, rgba(7, 8, 11, 0.3) 55%, rgba(7, 8, 11, 0.08) 78%, rgba(7, 8, 11, 0) 100%);
 }
 .hero-sheet {
   position: absolute;
@@ -202,7 +202,7 @@
   display: grid;
   place-items: center;
   color: #fff;
-  background: rgba(20, 20, 20, 0.55);
+  background: rgba(9, 10, 14, 0.55);
   opacity: 0;
   transition: opacity var(--fast), background var(--fast);
 }
@@ -210,7 +210,7 @@
   transition: transform var(--fast) var(--ease);
 }
 .rail-arrow:hover {
-  background: rgba(20, 20, 20, 0.8);
+  background: rgba(9, 10, 14, 0.8);
 }
 .rail-arrow:hover svg {
   transform: scale(1.25);

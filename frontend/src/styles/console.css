@@ -1,0 +1,875 @@
+/* ------------------------------------------------------------------ DA « console » (Seventh OS)
+   Chargée en dernier : elle redessine les composants des autres feuilles dans la famille visuelle de la console.
+   Animations : seulement transform et opacity (fluides à 60 i/s), courbes --ease / --spring. */
+
+/* ------------------------------------------------------------------ fond : nuit graphite, trame, lueur rouge du sol */
+html {
+  background: var(--bg);
+}
+body {
+  background: transparent;
+  font: 500 var(--fs-body) / 1.5 var(--font-text);
+  padding-bottom: var(--hints-h);
+}
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 45% at 50% 100%, color-mix(in srgb, var(--acc) 13%, transparent) 0%, transparent 70%),
+    radial-gradient(1px 1px at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0) 0 0 / 22px 22px,
+    linear-gradient(180deg, #0c0e13 0%, #07080b 55%, #0a0b0f 100%);
+}
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 42%;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.5));
+}
+html.watching .ambient {
+  display: none;
+}
+html.watching body {
+  padding-bottom: 0;
+}
+
+/* ------------------------------------------------------------------ titres : Anton, majuscules espacées */
+h1,
+h2,
+.rail-title,
+.dialog h2,
+.center-screen h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+h3 {
+  font-family: var(--font-text);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.page-top > h1,
+.sr-hint h1 {
+  font-size: var(--fs-h1);
+  margin-bottom: 4px;
+}
+.eyebrow,
+.rail-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 0.6875rem/1 var(--font-text);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.eyebrow::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 8px var(--acc);
+}
+.rail-eyebrow {
+  border-right-color: var(--line-strong);
+}
+
+/* ------------------------------------------------------------------ marque */
+.brand {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  align-items: center;
+}
+.brand::before {
+  content: "";
+  width: 0.36em;
+  height: 0.36em;
+  margin-right: 0.42em;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 0 0.11em var(--acc-soft), 0 0 0.55em var(--acc-glow);
+}
+.brand b {
+  font-weight: 400;
+  color: var(--acc);
+}
+.brand small {
+  font-family: var(--font-text);
+  font-weight: 800;
+  font-size: 0.36em;
+  letter-spacing: 0.24em;
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ touches (keycaps) */
+.key {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font: 800 10px/1 var(--font-text);
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  background: linear-gradient(180deg, #2c303b, #1b1e25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 #0a0b0e;
+}
+.key.round {
+  width: 22px;
+  padding: 0;
+  border-radius: 50%;
+}
+.key.acc {
+  background: var(--acc);
+  color: var(--acc-ink);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--acc) 40%, #000);
+}
+
+/* ------------------------------------------------------------------ boutons : des touches en relief */
+.btn {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-strong);
+  font: 800 0.875rem/1 var(--font-text);
+  letter-spacing: 0.02em;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--shell-3), var(--shell-2));
+  box-shadow: var(--key-top), var(--key-edge);
+  transition: transform 100ms, opacity var(--fast), box-shadow 100ms, filter var(--fast);
+}
+.btn:hover {
+  filter: brightness(1.15);
+}
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: var(--key-top), 0 1px 0 #0a0b0e;
+}
+.btn-lg {
+  height: 50px;
+  font-size: 0.9375rem;
+}
+.btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 0.8125rem;
+}
+/* le bouton principal : plein, de la couleur de l'appli, avec son halo */
+.btn-primary,
+.btn-light {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 color-mix(in srgb, var(--acc) 45%, #000), 0 10px 30px var(--acc-soft);
+}
+.btn-primary:hover,
+.btn-light:hover {
+  background: var(--acc);
+  filter: brightness(1.1);
+}
+.btn-primary:active,
+.btn-light:active {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 color-mix(in srgb, var(--acc) 45%, #000), 0 6px 20px var(--acc-soft);
+}
+.btn-soft {
+  background: linear-gradient(180deg, var(--shell-3), var(--shell-2));
+  color: var(--text);
+}
+.btn-soft:hover {
+  background: linear-gradient(180deg, var(--shell-3), var(--shell-2));
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+.btn-danger {
+  background: linear-gradient(180deg, var(--shell-3), var(--shell-2));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  box-shadow: var(--key-top), var(--key-edge);
+}
+.btn-danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+.btn .key {
+  margin-left: 2px;
+}
+.btn-primary .key,
+.btn-light .key {
+  background: color-mix(in srgb, var(--acc-ink) 20%, transparent);
+  color: var(--acc-ink);
+  box-shadow: none;
+}
+
+.icon-btn {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--text-2);
+  transition: background var(--fast), color var(--fast), transform 100ms;
+}
+.icon-btn:hover {
+  background: var(--shell-3);
+  color: #fff;
+}
+.icon-btn:active {
+  transform: translateY(1px);
+}
+
+/* ------------------------------------------------------------------ focus façon console : grossit, liseré et halo */
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+  border-radius: var(--r-s);
+}
+html[data-nav="keys"] :focus {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+.btn:focus-visible,
+html[data-nav="keys"] .btn:focus {
+  outline: none;
+  transform: scale(1.04);
+  box-shadow: var(--key-top), var(--key-edge), var(--sel-ring);
+}
+.icon-btn:focus-visible,
+html[data-nav="keys"] .icon-btn:focus {
+  outline: none;
+  color: #fff;
+  background: var(--shell-3);
+  box-shadow: var(--sel-ring);
+}
+
+/* ------------------------------------------------------------------ en-tête : la barre système */
+.header {
+  gap: 26px;
+  background: linear-gradient(to bottom, rgba(7, 8, 11, 0.85), rgba(7, 8, 11, 0));
+}
+.header.is-solid {
+  background-color: rgba(7, 8, 11, 0.94);
+  box-shadow: 0 1px 0 var(--line);
+}
+.header-nav {
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-m);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+.header-nav .key {
+  margin: 0 6px;
+}
+.header-spacer {
+  flex: 1;
+}
+.nav-link {
+  position: relative;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--r-s);
+  font: 800 0.8125rem/1 var(--font-text);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  transition: color var(--fast), background var(--fast);
+}
+.nav-link:hover {
+  color: var(--text);
+}
+.nav-link[aria-current="page"] {
+  color: var(--text);
+  font-weight: 800;
+  background: var(--shell-3);
+  box-shadow: var(--key-top);
+}
+.nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 8px var(--acc);
+}
+.header-tools {
+  gap: 8px;
+}
+.header-tools > .icon-btn {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.header-tools .icon-btn[aria-current="page"] {
+  background: var(--shell-3);
+  color: #fff;
+  border-color: var(--acc-glow);
+}
+.header-sync {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.header-sync::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+.header-sync svg {
+  display: none;
+}
+.search {
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.search .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.search.is-open {
+  background: #0e1015;
+  border-color: var(--acc-glow);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+@media (max-width: 1100px) {
+  .header-nav .key {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .nav-link {
+    padding: 0 10px;
+  }
+}
+
+/* ------------------------------------------------------------------ bas de l'écran : les touches */
+.hints {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 90;
+  height: var(--hints-h);
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-3);
+  border-top: 1px solid var(--line);
+  background: rgba(7, 8, 11, 0.88);
+  backdrop-filter: blur(10px);
+}
+.hints .grow {
+  flex: 1;
+}
+.hints .h {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.hints .led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+html.watching .hints {
+  display: none;
+}
+@media (max-width: 760px) {
+  .hints .opt {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ à la une */
+.hero-art::after {
+  background:
+    linear-gradient(to top, var(--bg) 0%, rgba(7, 8, 11, 0.72) 16%, rgba(7, 8, 11, 0) 46%),
+    linear-gradient(to right, rgba(7, 8, 11, 0.92) 0%, rgba(7, 8, 11, 0.66) 28%, rgba(7, 8, 11, 0.3) 55%, rgba(7, 8, 11, 0.08) 78%, rgba(7, 8, 11, 0) 100%);
+}
+.hero-text h1 {
+  font-size: clamp(2.8rem, 5.6vw, 5.25rem);
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  animation: rise 350ms var(--ease) backwards;
+}
+.hero-sheet {
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.06), 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px var(--acc-soft);
+}
+.hero-rating {
+  color: var(--warn);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ------------------------------------------------------------------ rangées */
+.rail-title {
+  font-size: 1.375rem;
+  letter-spacing: 0.05em;
+}
+.rail-arrow {
+  background: linear-gradient(90deg, rgba(7, 8, 11, 0.8), rgba(7, 8, 11, 0));
+}
+.rail-arrow-right {
+  background: linear-gradient(270deg, rgba(7, 8, 11, 0.8), rgba(7, 8, 11, 0));
+}
+.rail-arrow:hover {
+  background: linear-gradient(90deg, rgba(7, 8, 11, 0.95), rgba(7, 8, 11, 0));
+}
+.rail-arrow-right:hover {
+  background: linear-gradient(270deg, rgba(7, 8, 11, 0.95), rgba(7, 8, 11, 0));
+}
+
+/* ------------------------------------------------------------------ cartes : des cartouches */
+.card {
+  border-radius: var(--r-card);
+  background: linear-gradient(165deg, #2a2e38 0%, #181a21 46%, #101217 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 12px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 320ms var(--spring), box-shadow var(--slow) var(--ease);
+}
+.card-skeleton {
+  border-radius: var(--r-card);
+}
+.card:hover {
+  transform: scale(1.05);
+}
+.card:focus-visible,
+html[data-nav="keys"] .card:focus {
+  outline: none;
+  transform: scale(1.06);
+  border-radius: var(--r-card);
+  box-shadow: 0 0 0 2px var(--acc), 0 0 34px var(--acc-soft), 0 22px 44px rgba(0, 0, 0, 0.6);
+}
+.card-progress {
+  height: 4px;
+  background: rgba(0, 0, 0, 0.6);
+}
+.card-progress i {
+  box-shadow: 0 0 8px var(--acc);
+}
+.card-act-play {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--acc-ink);
+}
+.card-act:hover {
+  border-color: var(--acc);
+}
+
+/* ------------------------------------------------------------------ squelettes */
+.skeleton {
+  background: linear-gradient(100deg, var(--shell) 30%, var(--shell-2) 50%, var(--shell) 70%);
+  background-size: 300% 100%;
+  border-radius: var(--r-s);
+}
+
+/* ------------------------------------------------------------------ onglets, puces, interrupteurs, champs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-m);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+.tab {
+  position: relative;
+  flex: 1;
+  height: 36px;
+  border-radius: var(--r-s);
+  font: 800 0.8125rem/1 var(--font-text);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab[aria-selected="true"] {
+  background: var(--shell-3);
+  color: var(--text);
+  box-shadow: var(--key-top);
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 8px var(--acc);
+}
+.chip {
+  height: 24px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 8px;
+  font: 800 0.6875rem/1 var(--font-text);
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+}
+.chip-on {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+.chip-on svg {
+  color: var(--ok);
+}
+.toggle {
+  background: var(--shell-3);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+.toggle i {
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 260ms var(--spring);
+}
+.toggle.is-on {
+  background: var(--acc);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25), 0 0 14px var(--acc-soft);
+}
+.input {
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-strong);
+  background: #0e1015;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.input:hover {
+  background: #11131a;
+}
+.input:focus,
+.input:focus-visible {
+  border-color: var(--acc-glow);
+  border-radius: var(--r-m);
+}
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.bar > i {
+  border-radius: inherit;
+  box-shadow: 0 0 10px var(--acc);
+}
+
+/* ------------------------------------------------------------------ listes et blocs de réglage : des coques */
+.source,
+.profiles li,
+.recs li {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1a1d25, #121419);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.settings-head h2 {
+  font-size: 1.625rem;
+}
+.set-row {
+  border-top-color: var(--line);
+}
+.avatar {
+  border-radius: 14px;
+}
+.gate-profile:hover .avatar,
+.gate-profile:focus-visible .avatar {
+  outline: 0;
+  box-shadow: var(--sel-ring);
+}
+.gate-profile:focus-visible {
+  outline: none;
+}
+.onb-card {
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, rgba(26, 29, 37, 0.94), rgba(17, 19, 24, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 40px 100px rgba(0, 0, 0, 0.6);
+}
+.onb-card h2 {
+  font-size: 2rem;
+}
+.onb-pitch h1 {
+  font-size: clamp(3rem, 6vw, 5.5rem);
+  line-height: 0.95;
+}
+.wall {
+  background: transparent;
+}
+.wall-grid i {
+  border-radius: 12px;
+  background: linear-gradient(160deg, #22252e, #12141a);
+}
+.wall::after {
+  background:
+    radial-gradient(60% 70% at 78% 30%, var(--acc-soft), transparent 70%),
+    linear-gradient(to right, rgba(7, 8, 11, 0.95) 20%, rgba(7, 8, 11, 0.62) 60%, rgba(7, 8, 11, 0.82)),
+    linear-gradient(to top, var(--bg), transparent 40%);
+}
+.import-pct {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.form-error {
+  border-radius: var(--r-m);
+  border-left: 0;
+  box-shadow: inset 3px 0 0 var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.form-error svg {
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------------ fenêtres : fiches façon console */
+.dialog-back {
+  background: rgba(4, 5, 7, 0.74);
+  backdrop-filter: blur(8px);
+}
+.dialog {
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, #1a1d25, #111318);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 40px 100px rgba(0, 0, 0, 0.7);
+  animation: pop 280ms var(--ease) backwards;
+}
+.dialog::before {
+  content: "";
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 18px var(--acc);
+}
+.dialog h2 {
+  font-size: 1.75rem;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+/* ------------------------------------------------------------------ messages : notifications système */
+.toast {
+  position: relative;
+  overflow: hidden;
+  padding-left: 20px;
+  border-radius: var(--r-m);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, #20232c, #16181f);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  animation: slide 300ms var(--ease) backwards;
+}
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--acc);
+}
+.toast.is-error::before {
+  background: var(--danger);
+}
+.toast.is-success::before {
+  background: var(--ok);
+}
+.toast-body {
+  color: var(--text-2);
+}
+.toast.is-error .toast-icon {
+  color: var(--danger);
+}
+.toast.is-success .toast-icon {
+  color: var(--ok);
+}
+.toast .icon-btn {
+  color: var(--text-2);
+}
+.toast .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.toast-action {
+  color: var(--accent-hover);
+}
+.toasts {
+  bottom: calc(var(--hints-h) + 18px);
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+}
+
+/* ------------------------------------------------------------------ fiche film / série */
+.dt-back {
+  background: rgba(4, 5, 7, 0.74);
+  backdrop-filter: blur(8px);
+}
+.dt {
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, #161920, #101217);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 40px 100px rgba(0, 0, 0, 0.7);
+  animation: pop 300ms var(--ease) backwards;
+}
+.dt-hero::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  left: 30px;
+  right: 30px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 18px var(--acc);
+}
+.dt-hero {
+  background: var(--bg-deep);
+}
+.dt-hero::after {
+  background:
+    linear-gradient(to top, #111318 0%, rgba(17, 19, 24, 0.7) 22%, rgba(17, 19, 24, 0) 60%),
+    linear-gradient(to right, rgba(7, 8, 11, 0.72), rgba(7, 8, 11, 0) 65%);
+}
+.dt-hero-text h2 {
+  font-size: clamp(2.2rem, 4.2vw, 3.75rem);
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+}
+.dt-poster {
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+.dt-close {
+  border: 1px solid var(--line-strong);
+  background: rgba(14, 16, 21, 0.85);
+}
+.version {
+  border-radius: var(--r-m);
+}
+.version[aria-current="true"] {
+  background: var(--shell-3);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--acc), 0 0 20px var(--acc-soft);
+}
+
+/* ------------------------------------------------------------------ direct */
+.cat {
+  border-radius: var(--r-s);
+}
+.cat[aria-current="true"] {
+  background: var(--shell-3);
+  color: var(--text);
+  font-weight: 800;
+  box-shadow: inset 3px 0 0 var(--acc), var(--key-top);
+}
+
+/* ------------------------------------------------------------------ lecteur : le menu des pistes */
+.pl-look-group button[aria-pressed="true"] {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+
+/* ------------------------------------------------------------------ fluidité */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* ------------------------------------------------------------------ la barre des touches prend sa place en bas */
+.center-screen,
+.onb,
+.gate {
+  min-height: calc(100vh - var(--hints-h));
+}
+.cats {
+  max-height: calc(100vh - var(--header-h) - var(--hints-h) - 48px);
+}
+/* l'élément choisi au clavier / à la manette ne s'arrête jamais sous la barre des touches */
+button,
+a,
+input,
+select,
+.card {
+  scroll-margin-bottom: calc(var(--hints-h) + 40px);
+}
+/* l'écran de démarrage n'a pas de rubriques : ses touches LB / RB ne sont pas montrées */
+body:not(:has(.header)) .hints .sec {
+  display: none;
+}
+/* titres de section des fiches : comme ceux des rangées */
+.dt-block > h3,
+.dt-block-head h3,
+.sr-section h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.375rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+/* le champ de recherche : c'est sa coque qui s'allume, pas un second contour autour du texte */
+.search input:focus,
+.search input:focus-visible,
+html[data-nav="keys"] .search input:focus {
+  outline: none;
+}
+.search:focus-within {
+  border-color: var(--acc);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 18px var(--acc-soft);
+}

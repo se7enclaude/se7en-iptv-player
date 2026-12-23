@@ -1,8 +1,10 @@
-## se7en IPTV Player 2.2.1
+## se7en IPTV Player 2.3.0 — Nouvelle interface façon console
 
-- **Fiches instantanées** : l'affiche et le fond s'affichent dès l'ouverture d'une fiche, puis la version nette les remplace en fondu.
-- **Épisodes plus rapides** : la liste des épisodes arrive dès que ton fournisseur répond, sans attendre la note, la distribution et les autres compléments.
-- **Épisode suivant et film à la une** chargés plus vite.
+- **Nouvelle interface façon console**, dans la même famille visuelle que Seventh OS : fond graphite, titres en grandes capitales, boutons en relief comme des touches, cartes arrondies.
+- **Sélection bien visible** : au clavier ou à la manette, l'élément choisi grossit légèrement et s'entoure d'un liseré rouge lumineux.
+- **Barre des touches** en bas de l'écran : A valider, B retour, LB / RB pour changer de rubrique, / pour rechercher. Elle indique aussi quand une manette est branchée.
+- **LB / RB à la manette** (Page préc. / Page suiv. au clavier) passent d'une rubrique à l'autre : Accueil, Direct, Films, Séries, Ma liste.
+- Animations plus fluides ; le réglage « Réduire les animations » est toujours respecté.
 
 Tes listes, tes favoris et tes réglages sont gardés.
 

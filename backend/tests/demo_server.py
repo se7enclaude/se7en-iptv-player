@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from PIL import Image, ImageDraw, ImageFont
 
 USER, PASS = "demo", "s3cret"
-PORT = 8799
+PORT = int(__import__("os").environ.get("DEMO_PORT", "8799"))  # autre port si 8799 est pris
 BASE = f"http://127.0.0.1:{PORT}"
 DEAD = "100013"  # ce film-là ne répond jamais (404)
 SLOW = ("100015", "100016")

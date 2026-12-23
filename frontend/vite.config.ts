@@ -9,7 +9,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      "/api": { target: "http://127.0.0.1:8765", ws: true, changeOrigin: false },
+      // MEDIALAB_API_PORT : un autre port quand 8765 est déjà pris
+      "/api": { target: `http://127.0.0.1:${process.env.MEDIALAB_API_PORT ?? 8765}`, ws: true, changeOrigin: false },
     },
   },
   build: {

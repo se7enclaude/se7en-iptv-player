@@ -11,6 +11,7 @@ import { Settings } from "./pages/Settings";
 import { ProfileGate } from "./pages/SettingsMore";
 import { Vod } from "./pages/Vod";
 import { Header } from "./shell/Header";
+import { Hints } from "./shell/Hints";
 import { boot, useApp } from "./store/app";
 import { activeAccount, useCatalog } from "./store/catalog";
 import { usePlayer } from "./store/player";
@@ -54,7 +55,9 @@ export function App() {
 
   return (
     <>
+      <div className="ambient" aria-hidden="true" />
       {body()}
+      {ready && <Hints />}
       <Toasts />
     </>
   );
